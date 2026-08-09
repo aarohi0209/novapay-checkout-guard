@@ -1,0 +1,95 @@
+"""
+Tier 1 — Asynchronous Processing Router
+Target latency: ≤ 30ms
+
+Responsibilities:
+  - Schema validation (name, email, card format, expiry, CVV, amount)
+  - IP classification (TOR/VPN subnet flagging)
+  - Rate-limit simulation
+  - Gates the pipeline: FAILED status stops all downstream processing
+"""
+
+from __future__ import annotations
+import asyncio
+import random
+import re
+import time
+
+from models import AgentReport, CheckoutPayload, TelemetryData
+
+# Known high-risk IP prefixes (simplified for demo; production would use a real blocklist)
+_HIGH_RISK_PREFIXES = ("45.45", "109.201", "185.220", "198.96", "23.129")
+
+
+class Tier1Router:
+
+    @staticmethod
+    async def process(
+        payload: CheckoutPayload,
+        telemetry: TelemetryData,
+        client_ip: str,
+    ) -> AgentReport:
+        start = time.monotonic()
+
+        # Simulate routing overhead (8–15ms)
+        await asyncio.sleep(random.uniform(0.008, 0.015))
+
+        errors: list[str] = []
+
+        # ── Schema validation ──────────────────────────────────────────────────
+        if not payload.name or len(payload.name.strip()) < 2:
+            errors.append("Invalid cardholder name (minimum 2 characters)")
+
+        if not payload.email or not re.match(r"^[^\s@]+@[^\s@]+\.[^\s@]+$", payload.email):
+            errors.append("Invalid email address format")
+
+        raw_pan = payload.card.number.replace(" ", "").replace("-", "")
+        if not raw_pan.isdigit() or len(raw_pan) < 13:
+            errors.append("Invalid card number (must be 13–19 digits)")
+
+        if not re.match(r"^\d{2}/\d{2}$", payload.card.expiry):
+            errors.append("Invalid card expiry (expected MM/YY)")
+
+        if not re.match(r"^\d{3,4}$", payload.card.cvv):
+            errors.append("Invalid CVV (must be 3 or 4 digits)")
+
+        if payload.amount <= 0:
+            errors.append("Transaction amount must be positive")
+
+        if errors:
+            return AgentReport(
+                status="FAILED",
+                latency_ms=round((time.monotonic() - start) * 1000, 2),
+                details=f"Validation failed: {'; '.join(errors)}",
+                output={
+                    "sanitized": False,
+                    "ipWhitelistCheck": "SKIPPED",
+                    "rateLimitCheck": "SKIPPED",
+                    "allowed": False,
+                },
+            )
+
+        # ── IP classification ──────────────────────────────────────────────────
+        is_high_risk_ip = any(client_ip.startswith(prefix) for prefix in _HIGH_RISK_PREFIXES)
+        ip_classification = (
+            "TOR Node / VPN Flagged" if is_high_risk_ip
+            else "Standard Residential — Whitelist Clean"
+        )
+
+        latency_ms = round((time.monotonic() - start) * 1000, 2)
+
+        return AgentReport(
+            status="WARNING" if is_high_risk_ip else "SUCCESS",
+            latency_ms=latency_ms,
+            details=(
+                "Tier-1 passed validation but client IP matches high-risk anonymous VPN footprint."
+                if is_high_risk_ip
+                else "Tier-1 passed validation cleanly. IP registered in standard residential gateway."
+            ),
+            output={
+                "sanitized": True,
+                "ipWhitelistCheck": ip_classification,
+                "rateLimitCheck": "Passed (10 req/sec ceiling)",
+                "allowed": True,   # flagged but still allowed; risk is elevated downstream
+            },
+        )

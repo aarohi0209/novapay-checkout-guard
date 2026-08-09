@@ -1,0 +1,42 @@
+# ── Node / Frontend ───────────────────────────────────────────────────────────
+node_modules/
+dist/
+build/
+coverage/
+.DS_Store
+*.log
+
+# ── Python / Backend ──────────────────────────────────────────────────────────
+backend/venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+backend/.pytest_cache/
+.pytest_cache/
+*.egg-info/
+dist/
+.eggs/
+
+# ── Environment & Secrets ─────────────────────────────────────────────────────
+.env
+.env.local
+.env.*.local
+!.env.example           # template is committed; real keys are not
+
+# ── Runtime Data ──────────────────────────────────────────────────────────────
+backend/transactions.json   # generated at runtime; seed data lives in db.py
+backend/users.json           # generated at runtime
+
+# ── Test Artifacts ────────────────────────────────────────────────────────────
+playwright-report/
+test-results/
+.playwright/
+
+# ── Editor & OS ───────────────────────────────────────────────────────────────
+.vscode/
+.idea/
+*.swp
+*.swo
+Thumbs.db

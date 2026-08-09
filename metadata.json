@@ -1,0 +1,6 @@
+{
+  "name": "NovaPay Checkout Guard",
+  "description": "Multi-agent checkout routing with real-time adaptive behavioral biometrics fraud risk score and deep-audit post-transaction verification using Gemini.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
