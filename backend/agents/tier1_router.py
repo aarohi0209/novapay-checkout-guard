@@ -89,6 +89,7 @@ class Tier1Router:
             output={
                 "sanitized": True,
                 "ipWhitelistCheck": ip_classification,
+                "ipFlagged": is_high_risk_ip,
                 "rateLimitCheck": "Passed (10 req/sec ceiling)",
                 "allowed": True,   # flagged but still allowed; risk is elevated downstream
             },
