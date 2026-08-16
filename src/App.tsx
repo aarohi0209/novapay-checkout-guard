@@ -32,7 +32,9 @@ import {
   HelpCircle,
   Eye,
   Settings,
-  Fingerprint
+  Fingerprint,
+  Sun,
+  Moon
 } from "lucide-react";
 
 const getForensicMemo = (tx: TransactionRecord) => {
@@ -182,6 +184,13 @@ export default function App() {
   const [telemetryPreset, setTelemetryPreset] = useState<"human" | "bot" | "paste">("human");
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [prefillStatus, setPrefillStatus] = useState<"idle" | "loading" | "found" | "not_found">("idle");
+
+  // Ledger filter + search (F3)
+  const [ledgerFilter, setLedgerFilter] = useState<"ALL" | "APPROVED" | "DECLINED" | "REVIEW_QUEUE">("ALL");
+  const [ledgerSearch, setLedgerSearch] = useState("");
+
+  // Dark/light mode toggle (F5)
+  const [lightMode, setLightMode] = useState(false);
 
   // ─── TELEMETRY TRACKING REFS ───────────────────────────────────
   const lastKeyPressTime = useRef<number | null>(null);
@@ -581,10 +590,34 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-200 font-sans flex flex-col selection:bg-sky-500/30 overflow-x-hidden">
+    <div className={`min-h-screen bg-slate-950 text-slate-200 font-sans flex flex-col selection:bg-sky-500/30 overflow-x-hidden${lightMode ? " light-mode" : ""}`}>
+      {lightMode && (
+        <style>{`
+          .light-mode { color-scheme: light; }
+          .light-mode .bg-slate-950 { background-color: #f8fafc !important; }
+          .light-mode .bg-slate-900 { background-color: #f1f5f9 !important; }
+          .light-mode .bg-slate-800 { background-color: #e2e8f0 !important; }
+          .light-mode .border-slate-800 { border-color: #cbd5e1 !important; }
+          .light-mode .border-slate-700 { border-color: #94a3b8 !important; }
+          .light-mode .text-white { color: #0f172a !important; }
+          .light-mode .text-slate-200 { color: #1e293b !important; }
+          .light-mode .text-slate-300 { color: #334155 !important; }
+          .light-mode .text-slate-400 { color: #475569 !important; }
+          .light-mode .text-slate-500 { color: #64748b !important; }
+          .light-mode .text-slate-600 { color: #94a3b8 !important; }
+          .light-mode .divide-slate-850 > * + * { border-color: #e2e8f0 !important; }
+          .light-mode .bg-red-950 { background-color: #fef2f2 !important; }
+          .light-mode .bg-amber-950 { background-color: #fffbeb !important; }
+          .light-mode .bg-emerald-950 { background-color: #ecfdf5 !important; }
+          .light-mode .bg-blue-950 { background-color: #eff6ff !important; }
+          .light-mode .bg-violet-950 { background-color: #f5f3ff !important; }
+          .light-mode .bg-slate-950\\/40 { background-color: rgba(248,250,252,0.95) !important; }
+          .light-mode .bg-slate-900\\/80 { background-color: rgba(241,245,249,0.95) !important; }
+        `}</style>
+      )}
 
       {/* ─── STABLE COHESIVE HEADER ─── */}
-      <Header status={status} isProcessing={isProcessing} />
+      <Header status={status} isProcessing={isProcessing} lightMode={lightMode} onToggleLight={() => setLightMode(m => !m)} />
 
       {/* ─── ROLE BADGE + LOGOUT ─── */}
       <div className="max-w-7xl mx-auto px-4 md:px-6 w-full pt-3 flex items-center justify-end gap-3">
@@ -1113,7 +1146,7 @@ export default function App() {
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label htmlFor="cc-expiry" className="block text-[9px] font-mono tracking-wider uppercase text-slate-500 mb-1">
                         Expiry Date
@@ -1186,7 +1219,7 @@ export default function App() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label htmlFor="billing-city" className="block text-[9px] font-mono tracking-wider uppercase text-slate-500 mb-1">
                       City
@@ -1377,24 +1410,64 @@ export default function App() {
 
           {/* Live Transaction Ledger Panel */}
           <div className="bg-slate-900 border border-slate-850 rounded-sm flex flex-col">
-            <div className="p-4 border-b border-slate-800 flex justify-between items-center bg-slate-900/80">
-              <h3 className="text-xs font-mono text-slate-350 uppercase tracking-widest flex items-center gap-2">
-                <Clock className="w-3.5 h-3.5 text-blue-400 animate-pulse" />
-                Live Protection Ledger
-              </h3>
-              <span className="text-[8px] font-mono text-slate-500 uppercase">
-                POLLING ACTIVE
-              </span>
+            <div className="p-3 border-b border-slate-800 bg-slate-900/80 space-y-2">
+              <div className="flex justify-between items-center">
+                <h3 className="text-xs font-mono text-slate-350 uppercase tracking-widest flex items-center gap-2">
+                  <Clock className="w-3.5 h-3.5 text-blue-400 animate-pulse" />
+                  Live Protection Ledger
+                </h3>
+                <span className="text-[8px] font-mono text-slate-500 uppercase">POLLING ACTIVE</span>
+              </div>
+              <div className="flex gap-1 flex-wrap">
+                {(["ALL", "APPROVED", "DECLINED", "REVIEW_QUEUE"] as const).map(f => (
+                  <button
+                    key={f}
+                    onClick={() => setLedgerFilter(f)}
+                    className={`text-[9px] font-mono px-1.5 py-0.5 rounded border transition-colors uppercase ${
+                      ledgerFilter === f
+                        ? f === "ALL"           ? "text-blue-400 border-blue-700 bg-blue-950"
+                          : f === "APPROVED"    ? "text-emerald-400 border-emerald-700 bg-emerald-950"
+                          : f === "DECLINED"    ? "text-red-400 border-red-700 bg-red-950"
+                          :                       "text-amber-400 border-amber-700 bg-amber-950"
+                        : "text-slate-500 border-slate-700 hover:border-slate-500"
+                    }`}
+                  >
+                    {f === "REVIEW_QUEUE" ? "REVIEW" : f}
+                  </button>
+                ))}
+              </div>
+              <input
+                type="text"
+                value={ledgerSearch}
+                onChange={e => setLedgerSearch(e.target.value)}
+                placeholder="Search name, email, ID…"
+                className="w-full bg-slate-950 border border-slate-800 rounded px-2 py-1 text-[10px] font-mono text-slate-300 placeholder-slate-600 focus:outline-none focus:border-blue-600"
+              />
             </div>
 
+            {(() => {
+              const filteredLedger = transactions
+                .filter(tx => ledgerFilter === "ALL" || tx.finalDecision === ledgerFilter)
+                .filter(tx => {
+                  const q = ledgerSearch.trim().toLowerCase();
+                  if (!q) return true;
+                  return (
+                    tx.checkoutData.name.toLowerCase().includes(q) ||
+                    tx.checkoutData.email.toLowerCase().includes(q) ||
+                    tx.id.toLowerCase().includes(q)
+                  );
+                });
+              return (
             <div className="max-h-[360px] overflow-y-auto font-mono text-[10px]">
-              {transactions.length === 0 ? (
+              {filteredLedger.length === 0 ? (
                 <div className="p-8 text-center text-slate-600">
-                  No transaction recorded in active buffer memory.
+                  {transactions.length === 0
+                    ? "No transaction recorded in active buffer memory."
+                    : "No transactions match the current filter."}
                 </div>
               ) : (
                 <div className="divide-y divide-slate-850">
-                  {transactions.map((tx) => {
+                  {filteredLedger.map((tx) => {
                     const isSelected = selectedTx?.id === tx.id;
                     const amountStyled = tx.checkoutData.amount.toLocaleString("en-US", {
                       style: "currency",
@@ -1464,6 +1537,8 @@ export default function App() {
                 </div>
               )}
             </div>
+              );
+            })()}
 
             <div className="p-3 bg-slate-950 border-t border-slate-800 text-center flex items-center justify-center">
               <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse mr-2"></div>
@@ -1914,11 +1989,25 @@ export default function App() {
                     <div><span className="text-slate-500">SUBJECT:</span> {getForensicMemo(selectedTx).subject}</div>
                   </div>
 
-                  {getForensicMemo(selectedTx).paragraphs.map((p, index) => (
-                    <p key={index} className="text-[9.5px] leading-relaxed text-slate-300">
-                      {p}
-                    </p>
-                  ))}
+                  {!selectedTx.tiers.tier5?.output ? (
+                    <div className="animate-pulse space-y-2 py-1">
+                      <div className="h-2 bg-slate-800 rounded w-full"></div>
+                      <div className="h-2 bg-slate-800 rounded w-5/6"></div>
+                      <div className="h-2 bg-slate-800 rounded w-4/5"></div>
+                      <div className="h-2 bg-slate-800 rounded w-2/3"></div>
+                      <div className="mt-3 h-2 bg-slate-800 rounded w-full"></div>
+                      <div className="h-2 bg-slate-800 rounded w-3/4"></div>
+                      <div className="h-2 bg-slate-800 rounded w-5/6"></div>
+                      <div className="mt-3 h-2 bg-violet-900/40 rounded w-full"></div>
+                      <div className="h-2 bg-violet-900/40 rounded w-4/5"></div>
+                    </div>
+                  ) : (
+                    getForensicMemo(selectedTx).paragraphs.map((p, index) => (
+                      <p key={index} className="text-[9.5px] leading-relaxed text-slate-300">
+                        {p}
+                      </p>
+                    ))
+                  )}
                   
                   <div className="border-t border-slate-800 pt-1.5 mt-1 text-[8.5px] text-violet-400 border-dashed uppercase tracking-wider">
                     ◈ DIGITAL SIGNATURE AUTHENTICATED: AUTH-SEC_GEN_T5-VERIFIED
@@ -1990,6 +2079,14 @@ function CustomerView({
   const [processing, setProcessing] = useState(false);
   const [prefillStatus, setPrefillStatus] = useState<"idle" | "loading" | "found" | "not_found">("idle");
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
+  const [sessionStats, setSessionStats] = useState<{
+    typingSpeedWpm: number;
+    totalMovements: number;
+    pasteCount: number;
+    isBotPattern: boolean;
+    sessionDurationMs: number;
+    jitterScore: number;
+  } | null>(null);
 
   // ── Real behavioral telemetry collection ─────────────────────────────────
   const formStartTime = useRef<number>(Date.now());
@@ -2157,6 +2254,15 @@ function CustomerView({
     if (!validateForm()) return;
     setProcessing(true);
     setResult(null);
+    const telemetry = _computeTelemetry();
+    setSessionStats({
+      typingSpeedWpm: telemetry.keystrokeDynamics.typingSpeedWpm,
+      totalMovements: telemetry.mouseDynamics.totalMovements,
+      pasteCount: telemetry.interactionStats.pasteCount,
+      isBotPattern: telemetry.mouseDynamics.isBotPattern,
+      sessionDurationMs: telemetry.interactionStats.timeSpentMs,
+      jitterScore: telemetry.mouseDynamics.jitterScore,
+    });
     try {
       const res = await fetch("/api/checkout", {
         method: "POST",
@@ -2169,7 +2275,7 @@ function CustomerView({
             amount: parseFloat(formData.amount) || 0, currency: formData.currency,
             bankRoutingPreferred: formData.bankRoutingPreferred,
           },
-          telemetry: _computeTelemetry(),
+          telemetry,
         }),
       });
       const data = await res.json();
@@ -2314,17 +2420,59 @@ function CustomerView({
               </button>
             </form>
           ) : (
-            <div className={`border rounded-lg p-8 text-center ${decisionStyles[result.decision] || decisionStyles.ERROR}`}>
-              <div className="text-4xl mb-4">
-                {result.decision === "APPROVED" ? "✓" : result.decision === "DECLINED" ? "✗" : "⏳"}
+            <div className="space-y-4">
+              {/* Decision card */}
+              <div className={`border rounded-lg p-8 text-center ${decisionStyles[result.decision] || decisionStyles.ERROR}`}>
+                <div className="text-4xl mb-4">
+                  {result.decision === "APPROVED" ? "✓" : result.decision === "DECLINED" ? "✗" : "⏳"}
+                </div>
+                <h2 className="text-lg font-mono font-bold uppercase tracking-widest mb-2">{result.decision.replace("_", " ")}</h2>
+                <p className="text-sm font-mono mb-4 opacity-80">{decisionMessages[result.decision]}</p>
+                <p className="text-xs font-mono opacity-60">Transaction ID: {result.transactionId}</p>
+                <button onClick={() => { setResult(null); setSessionStats(null); }}
+                  className="mt-6 text-xs font-mono border border-current px-4 py-2 rounded uppercase tracking-wider hover:opacity-80 transition-opacity">
+                  Make Another Payment
+                </button>
               </div>
-              <h2 className="text-lg font-mono font-bold uppercase tracking-widest mb-2">{result.decision.replace("_", " ")}</h2>
-              <p className="text-sm font-mono mb-4 opacity-80">{decisionMessages[result.decision]}</p>
-              <p className="text-xs font-mono opacity-60">Transaction ID: {result.transactionId}</p>
-              <button onClick={() => setResult(null)}
-                className="mt-6 text-xs font-mono border border-current px-4 py-2 rounded uppercase tracking-wider hover:opacity-80 transition-opacity">
-                Make Another Payment
-              </button>
+
+              {/* Session Security Profile */}
+              {sessionStats && (() => {
+                const durSec = Math.round(sessionStats.sessionDurationMs / 1000);
+                const durFmt = durSec >= 60 ? `${Math.floor(durSec / 60)}m ${durSec % 60}s` : `${durSec}s`;
+                const safe = (ok: boolean) => ok
+                  ? "text-emerald-400"
+                  : "text-amber-400";
+                const speedOk = sessionStats.typingSpeedWpm >= 15 && sessionStats.typingSpeedWpm <= 180;
+                return (
+                  <div className="bg-slate-900 border border-slate-700 rounded-lg p-5">
+                    <div className="flex items-center gap-2 mb-4">
+                      <Fingerprint className="w-4 h-4 text-blue-400" />
+                      <span className="text-xs font-mono font-bold text-slate-200 uppercase tracking-widest">
+                        Session Security Profile
+                      </span>
+                    </div>
+                    <p className="text-[11px] font-mono text-slate-500 mb-4 leading-relaxed">
+                      Your session was screened by NovaPay's behavioral AI. No personal data beyond what you entered was collected.
+                    </p>
+                    <div className="grid grid-cols-2 gap-3">
+                      {[
+                        { label: "Typing Speed", value: `${sessionStats.typingSpeedWpm} WPM`, ok: speedOk, note: speedOk ? "normal range" : "flagged" },
+                        { label: "Mouse Activity", value: `${sessionStats.totalMovements} movements`, ok: sessionStats.totalMovements > 0, note: sessionStats.totalMovements > 0 ? "natural pattern" : "no movement" },
+                        { label: "Session Duration", value: durFmt, ok: true, note: "—" },
+                        { label: "Paste Events", value: `${sessionStats.pasteCount} detected`, ok: sessionStats.pasteCount === 0, note: sessionStats.pasteCount === 0 ? "no clipboard use" : "clipboard used" },
+                        { label: "Bot Pattern", value: sessionStats.isBotPattern ? "Detected" : "None detected", ok: !sessionStats.isBotPattern, note: sessionStats.isBotPattern ? "flagged" : "clear" },
+                        { label: "Mouse Jitter", value: `${sessionStats.jitterScore}`, ok: sessionStats.jitterScore <= 80, note: sessionStats.jitterScore <= 80 ? "organic" : "synthetic" },
+                      ].map(({ label, value, ok, note }) => (
+                        <div key={label} className="bg-slate-950 border border-slate-800 rounded p-2.5">
+                          <span className="text-[9px] font-mono text-slate-500 uppercase block mb-1">{label}</span>
+                          <span className={`text-xs font-mono font-semibold ${safe(ok)}`}>{value}</span>
+                          <span className="text-[9px] font-mono text-slate-600 block mt-0.5">{note}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
           )}
         </div>
@@ -2432,9 +2580,9 @@ function FraudAnalystView({
         </div>
       )}
 
-      <div className="flex flex-1 overflow-hidden">
+      <div className="flex flex-col md:flex-row flex-1 overflow-hidden">
         {/* Sidebar — transaction list */}
-        <div className="w-72 border-r border-slate-800 bg-slate-900 flex flex-col flex-shrink-0">
+        <div className="w-full md:w-72 border-b md:border-b-0 md:border-r border-slate-800 bg-slate-900 flex flex-col flex-shrink-0 max-h-64 md:max-h-none overflow-y-auto md:overflow-visible">
           <div className="p-4 border-b border-slate-800">
             <span className="text-xs font-mono font-bold text-slate-100 uppercase tracking-widest block mb-2">Cases</span>
             <div className="flex flex-wrap gap-1">
@@ -2667,9 +2815,9 @@ function AuditorView({
             <AnalyticsDashboard transactions={transactions} />
           </div>
         ) : (
-          <div className="flex flex-1 h-full overflow-hidden">
+          <div className="flex flex-col md:flex-row flex-1 h-full overflow-hidden">
             {/* Transaction list */}
-            <div className="w-72 border-r border-slate-800 bg-slate-900 flex flex-col flex-shrink-0 overflow-y-auto">
+            <div className="w-full md:w-72 border-b md:border-b-0 md:border-r border-slate-800 bg-slate-900 flex flex-col flex-shrink-0 max-h-64 md:max-h-none overflow-y-auto">
               <div className="p-4 border-b border-slate-800">
                 <span className="text-xs font-mono font-bold text-slate-100 uppercase tracking-widest">
                   {transactions.length} Transactions
@@ -2782,7 +2930,16 @@ function AuditorView({
                     </div>
                   ) : (
                     <div className="bg-slate-900 border border-slate-800 rounded p-4 mb-4">
-                      <p className="text-xs font-mono text-slate-600 italic">Tier-5 audit pending or not available.</p>
+                      <p className="text-[9px] font-mono text-slate-500 uppercase tracking-widest mb-3">
+                        Tier-5 Forensic Audit — Running
+                      </p>
+                      <div className="animate-pulse space-y-2">
+                        <div className="h-2 bg-slate-800 rounded w-3/4"></div>
+                        <div className="h-2 bg-slate-800 rounded w-full"></div>
+                        <div className="h-2 bg-slate-800 rounded w-2/3"></div>
+                        <div className="h-2 bg-slate-800 rounded w-5/6"></div>
+                        <div className="h-2 bg-slate-800 rounded w-1/2"></div>
+                      </div>
                     </div>
                   )}
 

@@ -1,13 +1,15 @@
 import React from "react";
-import { Shield, Sparkles, Activity, Cpu, Lock, CheckCircle2 } from "lucide-react";
+import { Shield, Sparkles, Activity, Cpu, Lock, Sun, Moon } from "lucide-react";
 import { SystemStatus } from "../types";
 
 interface HeaderProps {
   status: SystemStatus;
   isProcessing: boolean;
+  lightMode?: boolean;
+  onToggleLight?: () => void;
 }
 
-export const Header: React.FC<HeaderProps> = ({ status, isProcessing }) => {
+export const Header: React.FC<HeaderProps> = ({ status, isProcessing, lightMode = false, onToggleLight }) => {
   return (
     <header className="bg-slate-900 border-b border-slate-800 text-white py-4 px-6 md:px-8 shadow-md sticky top-0 z-50">
       <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
@@ -96,6 +98,17 @@ export const Header: React.FC<HeaderProps> = ({ status, isProcessing }) => {
             </span>
             <span>SYSTEM LIVE (Port 3000)</span>
           </div>
+
+          {/* Light / dark mode toggle */}
+          {onToggleLight && (
+            <button
+              onClick={onToggleLight}
+              title={lightMode ? "Switch to dark mode" : "Switch to light mode"}
+              className="flex items-center justify-center w-8 h-8 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 transition-colors text-slate-400 hover:text-white"
+            >
+              {lightMode ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
+            </button>
+          )}
         </div>
       </div>
     </header>
