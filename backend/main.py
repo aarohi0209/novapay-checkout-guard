@@ -44,16 +44,31 @@ load_dotenv()
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s — %(message)s")
 logger = logging.getLogger("novapay")
 
+# ── Startup security checks ────────────────────────────────────────────────────
+# Use uvicorn's own logger — guaranteed to be active regardless of basicConfig order.
+_uvicorn_logger = logging.getLogger("uvicorn.error")
+_HMAC_FALLBACK = "NOVAPAY_2026_DEV_FALLBACK_DO_NOT_USE_IN_PROD"
+_hmac_secret = os.getenv("HMAC_SECRET", "")
+if not _hmac_secret or _hmac_secret == _HMAC_FALLBACK:
+    _uvicorn_logger.warning(
+        "⚠️  HMAC_SECRET is not set or is using the insecure dev fallback. "
+        "Card tokens are NOT enumeration-resistant in this state. "
+        "Set HMAC_SECRET in backend/.env before handling real transactions. "
+        "Generate one with: python -c \"import secrets; print(secrets.token_hex(32))\""
+    )
+
 app = FastAPI(
     title="NovaPay Multi-Agent Checkout API",
     description="5-tier asynchronous fraud detection and checkout optimisation system",
     version="1.0.0",
 )
 
-# Allow the Vite dev server (port 5173) and any local origins to call the API
+# CORS — locked to known origins. Override via ALLOWED_ORIGINS env var (comma-separated) for production.
+_default_origins = "http://localhost:5173,http://localhost:3000,http://127.0.0.1:5173"
+_allowed_origins = [o.strip() for o in os.getenv("ALLOWED_ORIGINS", _default_origins).split(",") if o.strip()]
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://localhost:3000", "http://127.0.0.1:5173"],
+    allow_origins=_allowed_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
