@@ -203,11 +203,20 @@ export default function App() {
 
   // ─── INITIALIZATION & SYSTÈME SYNC ─────────────────────────────
   useEffect(() => {
+    // Status fetch is lightweight — run for all roles
     fetchSystemStatus();
+
+    // Pollers are only meaningful for the engineer view.
+    // Customer / analyst / auditor manage their own data in their own components.
+    // Running these pollers for non-engineer users causes App to re-render every
+    // 1–4 seconds, which can reset child component state (the flash bug on CustomerView).
+    const isEngineerView = currentUser?.role === "engineer" || currentUser?.role === "admin";
+    if (!isEngineerView) return;
+
     fetchTransactions();
     startTimeStamp.current = Date.now();
 
-    // Reset idle timer
+    // Reset idle timer (engineer view only)
     mouseIdleTimer.current = setInterval(() => {
       setLiveTelemetry((prev) => ({
         ...prev,
@@ -254,9 +263,10 @@ export default function App() {
     }
   };
 
-  // Poll for background Tier-5 Audit updates specifically
+  // Poll for background Tier-5 Audit updates specifically (engineer view only)
   useEffect(() => {
     if (!selectedTx) return;
+    if (currentUser?.role !== "engineer" && currentUser?.role !== "admin") return;
     const interval = setInterval(async () => {
       // If selected transaction is waiting on Tier-5 audit, fetch updates
       if (selectedTx && !selectedTx.tiers.tier5) {
