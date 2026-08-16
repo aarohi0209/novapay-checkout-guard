@@ -9,7 +9,11 @@
     "dev": "vite",
     "build": "vite build",
     "clean": "rm -rf dist",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "test": "python scripts/test_guard.py --mode semi",
+    "test:auto": "python scripts/test_guard.py --mode auto",
+    "test:manual": "python scripts/test_guard.py --mode manual",
+    "hooks": "python scripts/install_hooks.py"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.1.14",

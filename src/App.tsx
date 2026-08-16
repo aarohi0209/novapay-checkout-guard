@@ -1684,6 +1684,12 @@ export default function App() {
                       </span>
                     </div>
                     <div className="flex justify-between">
+                      <span className="text-slate-600">Encryption Algorithm:</span>
+                      <span className="text-emerald-400 font-semibold">
+                        {selectedTx.tiers.tier4?.output?.encryptionAlgorithm || "HMAC-SHA256"}
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
                       <span className="text-slate-600">PCI Secure Index:</span>
                       <span className="text-white">Active (v4.0)</span>
                     </div>
@@ -1854,6 +1860,12 @@ export default function App() {
                       <div>
                         <span className="text-slate-550 text-slate-500 uppercase text-[8px] block font-bold">CVV Code</span>
                         <span className="text-purple-400 font-medium italic">[PCI_REDACTED_STRIPPED]</span>
+                      </div>
+                      <div>
+                        <span className="text-slate-550 text-slate-500 uppercase text-[8px] block font-bold">Encryption Algorithm</span>
+                        <span className="text-emerald-400 font-semibold">
+                          {selectedTx.tiers.tier4?.output?.encryptionAlgorithm || "HMAC-SHA256"}
+                        </span>
                       </div>
                     </div>
                   </div>
