@@ -4,27 +4,52 @@ import pytest
 import sys, os
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
-from models import TelemetryData, KeystrokeDynamics, MouseDynamics, InteractionStats
+from models import (
+    TelemetryData, KeystrokeDynamics, MouseDynamics, InteractionStats, DeviceTelemetry,
+)
 from agents.tier3_risk import Tier3RiskEngine
 
 
 def make_telemetry(
-    typing_speed_wpm=60, variance=8.5, backspace_count=2,
-    movement_count=40, jitter_score=15.0, is_bot_pattern=False,
-    paste_count=0, time_on_page=45,
+    typing_speed_wpm: float = 60,
+    flight_intervals: list | None = None,
+    average_keypress_duration: float = 80.0,
+    backspace_count: int = 2,
+    total_movements: int = 40,
+    idle_time_ms: float = 500.0,
+    jitter_score: float = 15.0,
+    is_bot_pattern: bool = False,
+    paste_count: int = 0,
+    is_auto_filled: bool = False,
+    time_spent_ms: float = 45000.0,
 ) -> TelemetryData:
+    # Default: high-variance intervals so the zero-variance signal never fires by accident
+    if flight_intervals is None:
+        flight_intervals = [80.0, 120.0, 90.0, 110.0]
     return TelemetryData(
         keystroke_dynamics=KeystrokeDynamics(
-            typing_speed_wpm=typing_speed_wpm, variance=variance,
-            backspace_count=backspace_count, field_focus_sequence=["name","email","card"],
+            average_keypress_duration=average_keypress_duration,
+            flight_intervals=flight_intervals,
+            typing_speed_wpm=typing_speed_wpm,
+            backspace_count=backspace_count,
         ),
         mouse_dynamics=MouseDynamics(
-            movement_count=movement_count, jitter_score=jitter_score,
+            jitter_score=jitter_score,
+            total_movements=total_movements,
+            idle_time_ms=idle_time_ms,
             is_bot_pattern=is_bot_pattern,
         ),
+        device_telemetry=DeviceTelemetry(
+            user_agent="Mozilla/5.0 (Test)",
+            screen_width=1920,
+            screen_height=1080,
+            timezone="America/New_York",
+            os="Test",
+        ),
         interaction_stats=InteractionStats(
-            paste_count=paste_count, tab_key_count=3,
-            time_on_page_seconds=time_on_page,
+            time_spent_ms=time_spent_ms,
+            paste_count=paste_count,
+            is_auto_filled=is_auto_filled,
         ),
     )
 
@@ -56,9 +81,16 @@ async def test_fast_typing_adds_15():
 
 @pytest.mark.asyncio
 async def test_zero_variance_adds_30():
-    clean   = await Tier3RiskEngine.process(make_telemetry(variance=8.5), 150.00)
-    robotic = await Tier3RiskEngine.process(make_telemetry(variance=0.0), 150.00)
-    delta   = robotic.output["riskScore"] - clean.output["riskScore"]
+    # Both at 190 WPM so the speed signal (+15) is identical in both cases.
+    # High-variance intervals → clean (no zero-var signal).
+    # Identical intervals (variance = 0) + WPM > 100 → robotic (+30).
+    clean = await Tier3RiskEngine.process(
+        make_telemetry(typing_speed_wpm=190, flight_intervals=[20.0, 80.0, 40.0, 60.0]), 150.00
+    )
+    robotic = await Tier3RiskEngine.process(
+        make_telemetry(typing_speed_wpm=190, flight_intervals=[50.0, 50.0, 50.0, 50.0]), 150.00
+    )
+    delta = robotic.output["riskScore"] - clean.output["riskScore"]
     assert delta == 30, f"Expected +30 for zero variance, got +{delta}"
 
 @pytest.mark.asyncio
@@ -70,8 +102,8 @@ async def test_bot_pattern_adds_40():
 
 @pytest.mark.asyncio
 async def test_zero_mouse_movement_adds_20():
-    clean    = await Tier3RiskEngine.process(make_telemetry(movement_count=40), 150.00)
-    headless = await Tier3RiskEngine.process(make_telemetry(movement_count=0), 150.00)
+    clean    = await Tier3RiskEngine.process(make_telemetry(total_movements=40), 150.00)
+    headless = await Tier3RiskEngine.process(make_telemetry(total_movements=0), 150.00)
     delta    = headless.output["riskScore"] - clean.output["riskScore"]
     assert delta == 20, f"Expected +20 for zero mouse movement, got +{delta}"
 
@@ -95,7 +127,11 @@ async def test_high_jitter_adds_15():
 async def test_bot_pattern_triggers_critical_decline():
     # bot_pattern (+40) + zero_variance (+30) + fast_typing (+15) → score ≥ 75
     report = await Tier3RiskEngine.process(
-        make_telemetry(is_bot_pattern=True, variance=0.0, typing_speed_wpm=190), 150.00
+        make_telemetry(
+            is_bot_pattern=True,
+            flight_intervals=[50.0, 50.0, 50.0, 50.0],
+            typing_speed_wpm=190,
+        ), 150.00
     )
     assert report.output["riskScore"] >= 75
     assert report.output["riskLevel"] == "CRITICAL"
@@ -113,8 +149,12 @@ async def test_score_capped_at_100():
     # All signals stacked should not exceed 100
     report = await Tier3RiskEngine.process(
         make_telemetry(
-            is_bot_pattern=True, variance=0.0, typing_speed_wpm=190,
-            paste_count=1, movement_count=0, jitter_score=85.0
+            is_bot_pattern=True,
+            flight_intervals=[50.0, 50.0, 50.0, 50.0],
+            typing_speed_wpm=190,
+            paste_count=1,
+            total_movements=0,
+            jitter_score=85.0,
         ), 1500.00
     )
     assert report.output["riskScore"] <= 100
@@ -124,7 +164,7 @@ async def test_score_capped_at_100():
 @pytest.mark.asyncio
 async def test_output_has_required_keys():
     report = await Tier3RiskEngine.process(make_telemetry(), 150.00)
-    for key in ["riskScore", "riskLevel", "decision", "signals"]:
+    for key in ["riskScore", "riskLevel", "decision", "telemetryAnalysis"]:
         assert key in report.output, f"Missing key: {key}"
 
 # ── Latency SLA ────────────────────────────────────────────────────────────────

@@ -5,7 +5,10 @@ import pytest
 import sys, os
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
-from models import CheckoutPayload, CardData, TelemetryData, KeystrokeDynamics, MouseDynamics, InteractionStats
+from models import (
+    CheckoutPayload, CardDetails, TelemetryData,
+    KeystrokeDynamics, MouseDynamics, InteractionStats, DeviceTelemetry,
+)
 from agents.tier1_router import Tier1Router
 
 
@@ -13,7 +16,7 @@ def make_payload(**overrides) -> CheckoutPayload:
     base = dict(
         name="Jane Smith", email="jane@example.com",
         address="123 Main St", city="Boston", zip="02101",
-        card=CardData(number="4111 1111 1111 1111", expiry="12/28", cvv="123"),
+        card=CardDetails(number="4111 1111 1111 1111", expiry="12/28", cvv="123"),
         amount=150.00, currency="USD",
     )
     base.update(overrides)
@@ -21,9 +24,30 @@ def make_payload(**overrides) -> CheckoutPayload:
 
 def make_telemetry() -> TelemetryData:
     return TelemetryData(
-        keystroke_dynamics=KeystrokeDynamics(typing_speed_wpm=60, variance=8.5, backspace_count=2, field_focus_sequence=["name","email","card"]),
-        mouse_dynamics=MouseDynamics(movement_count=45, jitter_score=12.0, is_bot_pattern=False),
-        interaction_stats=InteractionStats(paste_count=0, tab_key_count=3, time_on_page_seconds=45),
+        keystroke_dynamics=KeystrokeDynamics(
+            average_keypress_duration=80.0,
+            flight_intervals=[75.0, 82.0, 78.0, 80.0],
+            typing_speed_wpm=60,
+            backspace_count=2,
+        ),
+        mouse_dynamics=MouseDynamics(
+            jitter_score=12.0,
+            total_movements=45,
+            idle_time_ms=200.0,
+            is_bot_pattern=False,
+        ),
+        device_telemetry=DeviceTelemetry(
+            user_agent="Mozilla/5.0 (Test)",
+            screen_width=1920,
+            screen_height=1080,
+            timezone="America/New_York",
+            os="Test",
+        ),
+        interaction_stats=InteractionStats(
+            time_spent_ms=45000.0,
+            paste_count=0,
+            is_auto_filled=False,
+        ),
     )
 
 

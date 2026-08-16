@@ -4,7 +4,10 @@ import pytest
 import sys, os
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
-from models import CheckoutPayload, CardData, TelemetryData, KeystrokeDynamics, MouseDynamics, InteractionStats
+from models import (
+    CheckoutPayload, CardDetails, TelemetryData,
+    KeystrokeDynamics, MouseDynamics, InteractionStats, DeviceTelemetry,
+)
 from agents.tier2_concierge import Tier2Concierge
 
 
@@ -12,15 +15,36 @@ def make_payload(zip_code="94111") -> CheckoutPayload:
     return CheckoutPayload(
         name="Alex Sterling", email="alex@test.com",
         address="100 Pine St", city="San Francisco", zip=zip_code,
-        card=CardData(number="4242424242424242", expiry="12/28", cvv="123"),
+        card=CardDetails(number="4242424242424242", expiry="12/28", cvv="123"),
         amount=200.00, currency="USD",
     )
 
 def make_telemetry() -> TelemetryData:
     return TelemetryData(
-        keystroke_dynamics=KeystrokeDynamics(typing_speed_wpm=65, variance=9.0, backspace_count=1, field_focus_sequence=[]),
-        mouse_dynamics=MouseDynamics(movement_count=30, jitter_score=10.0, is_bot_pattern=False),
-        interaction_stats=InteractionStats(paste_count=0, tab_key_count=2, time_on_page_seconds=30),
+        keystroke_dynamics=KeystrokeDynamics(
+            average_keypress_duration=80.0,
+            flight_intervals=[70.0, 85.0, 75.0, 80.0],
+            typing_speed_wpm=65,
+            backspace_count=1,
+        ),
+        mouse_dynamics=MouseDynamics(
+            jitter_score=10.0,
+            total_movements=30,
+            idle_time_ms=300.0,
+            is_bot_pattern=False,
+        ),
+        device_telemetry=DeviceTelemetry(
+            user_agent="Mozilla/5.0 (Test)",
+            screen_width=1920,
+            screen_height=1080,
+            timezone="America/Los_Angeles",
+            os="Test",
+        ),
+        interaction_stats=InteractionStats(
+            time_spent_ms=30000.0,
+            paste_count=0,
+            is_auto_filled=False,
+        ),
     )
 
 
