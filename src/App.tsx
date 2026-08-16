@@ -2075,7 +2075,10 @@ function CustomerView({
     currency: "USD",
     bankRoutingPreferred: "",
   });
-  const [result, setResult] = useState<{ decision: string; transactionId: string; latencyMs: number } | null>(null);
+  const [activeTab, setActiveTab] = useState<"payment" | "history">("payment");
+  const [myTxs, setMyTxs] = useState<TransactionRecord[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [result, setResult] = useState<{ decision: string; transactionId: string; latencyMs: number; amount?: string; maskedCard?: string } | null>(null);
   const [processing, setProcessing] = useState(false);
   const [prefillStatus, setPrefillStatus] = useState<"idle" | "loading" | "found" | "not_found">("idle");
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
@@ -2087,6 +2090,19 @@ function CustomerView({
     sessionDurationMs: number;
     jitterScore: number;
   } | null>(null);
+
+  // ── C1: Load transaction history when switching to history tab ──────────
+  useEffect(() => {
+    if (activeTab !== "history") return;
+    setHistoryLoading(true);
+    fetch("/api/transactions", { headers: authHeaders })
+      .then(r => r.json())
+      .then((all: TransactionRecord[]) => {
+        setMyTxs(all.filter(tx => tx.checkoutData?.email === currentUser.email));
+      })
+      .catch(() => {})
+      .finally(() => setHistoryLoading(false));
+  }, [activeTab]);
 
   // ── Real behavioral telemetry collection ─────────────────────────────────
   const formStartTime = useRef<number>(Date.now());
@@ -2255,6 +2271,9 @@ function CustomerView({
     setProcessing(true);
     setResult(null);
     const telemetry = _computeTelemetry();
+    // Snapshot these before async so confirmation screen always has them
+    const amountSnap = formData.amount;
+    const maskedCard = "xxxx-xxxx-xxxx-" + formData.cardNumber.replace(/\s/g, "").slice(-4);
     setSessionStats({
       typingSpeedWpm: telemetry.keystrokeDynamics.typingSpeedWpm,
       totalMovements: telemetry.mouseDynamics.totalMovements,
@@ -2279,9 +2298,21 @@ function CustomerView({
         }),
       });
       const data = await res.json();
-      setResult({ decision: data.finalDecision, transactionId: data.transactionId, latencyMs: data.totalLatencyMs });
-    } catch { setResult({ decision: "ERROR", transactionId: "—", latencyMs: 0 }); }
-    finally { setProcessing(false); }
+      // FB1: guard against non-ok responses where finalDecision may be undefined
+      if (!res.ok) {
+        setResult({ decision: "ERROR", transactionId: data.transactionId ?? "—", latencyMs: data.totalLatencyMs ?? 0, amount: amountSnap, maskedCard });
+        return;
+      }
+      setResult({
+        decision: data.finalDecision ?? "ERROR",
+        transactionId: data.transactionId ?? "—",
+        latencyMs: data.totalLatencyMs ?? 0,
+        amount: amountSnap,
+        maskedCard,
+      });
+    } catch {
+      setResult({ decision: "ERROR", transactionId: "—", latencyMs: 0, amount: amountSnap, maskedCard });
+    } finally { setProcessing(false); }
   };
 
   const decisionStyles: Record<string, string> = {
@@ -2296,6 +2327,11 @@ function CustomerView({
     REVIEW_QUEUE: "Your payment is under review. You will be notified shortly.",
     ERROR:        "An error occurred. Please try again.",
   };
+
+  const txDecisionColor = (d: string) =>
+    d === "APPROVED" ? "text-emerald-400 border-emerald-700 bg-emerald-950/60"
+    : d === "DECLINED" ? "text-red-400 border-red-700 bg-red-950/60"
+    : "text-amber-400 border-amber-700 bg-amber-950/60";
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-200 font-sans flex flex-col">
@@ -2314,9 +2350,97 @@ function CustomerView({
         </div>
       </div>
 
-      {/* Checkout form */}
+      {/* C1: Tab bar */}
+      <div className="bg-slate-900 border-b border-slate-800 px-6 flex gap-0">
+        {(["payment", "history"] as const).map(tab => (
+          <button
+            key={tab}
+            onClick={() => { setActiveTab(tab); if (tab === "payment") setResult(null); }}
+            className={`px-5 py-3 text-xs font-mono uppercase tracking-widest border-b-2 transition-colors ${
+              activeTab === tab
+                ? "border-blue-500 text-white"
+                : "border-transparent text-slate-500 hover:text-slate-300"
+            }`}
+          >
+            {tab === "payment" ? "New Payment" : "My Payments"}
+          </button>
+        ))}
+      </div>
+
+      {/* Content */}
       <div className="flex-1 flex items-start justify-center p-6">
         <div className="w-full max-w-lg">
+
+        {/* C1: My Payments tab */}
+        {activeTab === "history" && (
+          <div className="space-y-3">
+            <div className="flex items-center justify-between mb-1">
+              <h2 className="text-xs font-mono text-slate-400 uppercase tracking-widest">Payment History</h2>
+              <button
+                onClick={() => {
+                  setHistoryLoading(true);
+                  fetch("/api/transactions", { headers: authHeaders })
+                    .then(r => r.json())
+                    .then((all: TransactionRecord[]) => setMyTxs(all.filter(tx => tx.checkoutData?.email === currentUser.email)))
+                    .catch(() => {})
+                    .finally(() => setHistoryLoading(false));
+                }}
+                className="text-xs font-mono text-slate-500 hover:text-slate-300 flex items-center gap-1"
+              >
+                <RefreshCw className="w-3 h-3" /> Refresh
+              </button>
+            </div>
+
+            {historyLoading ? (
+              <div className="space-y-2">
+                {[...Array(3)].map((_, i) => (
+                  <div key={i} className="bg-slate-900 border border-slate-800 rounded-lg p-4 animate-pulse">
+                    <div className="h-3 bg-slate-800 rounded w-1/3 mb-2" />
+                    <div className="h-3 bg-slate-800 rounded w-2/3" />
+                  </div>
+                ))}
+              </div>
+            ) : myTxs.length === 0 ? (
+              <div className="bg-slate-900 border border-slate-800 rounded-lg p-8 text-center">
+                <CreditCard className="w-8 h-8 text-slate-700 mx-auto mb-3" />
+                <p className="text-sm font-mono text-slate-500">No transactions yet.</p>
+                <button onClick={() => setActiveTab("payment")} className="mt-4 text-xs font-mono text-blue-400 hover:text-blue-300 uppercase tracking-wider">
+                  Make your first payment →
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {[...myTxs].reverse().map(tx => (
+                  <div key={tx.id} className="bg-slate-900 border border-slate-800 rounded-lg p-4">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 mb-1">
+                          <span className="text-xs font-mono text-slate-500">
+                            {new Date(tx.timestamp).toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" })}
+                          </span>
+                        </div>
+                        <div className="text-sm font-mono font-semibold text-white mb-1">
+                          ${Number(tx.checkoutData?.amount ?? 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {tx.checkoutData?.currency ?? "USD"}
+                        </div>
+                        <div className="text-xs font-mono text-slate-500">{tx.maskedCard}</div>
+                      </div>
+                      <div className="flex flex-col items-end gap-1 shrink-0">
+                        <span className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded border uppercase ${txDecisionColor(tx.finalDecision)}`}>
+                          {tx.finalDecision === "REVIEW_QUEUE" ? "Under Review" : tx.finalDecision}
+                        </span>
+                        <span className="text-[9px] font-mono text-slate-600">{tx.id.toUpperCase()}</span>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Payment form / confirmation — only when on payment tab */}
+        {activeTab === "payment" && (
+          <>
           {!result ? (
             <form onSubmit={handleSubmit} onMouseMove={handleFormMouseMove} onPaste={handleFormPaste} onKeyDown={handleFormKeyDown} className="bg-slate-900 border border-slate-700 rounded-lg p-6 space-y-4">
               <h2 className="text-sm font-mono text-slate-300 uppercase tracking-widest mb-2">Complete Your Payment</h2>
@@ -2421,16 +2545,44 @@ function CustomerView({
             </form>
           ) : (
             <div className="space-y-4">
-              {/* Decision card */}
+              {/* C3: Payment confirmation card */}
               <div className={`border rounded-lg p-8 text-center ${decisionStyles[result.decision] || decisionStyles.ERROR}`}>
-                <div className="text-4xl mb-4">
-                  {result.decision === "APPROVED" ? "✓" : result.decision === "DECLINED" ? "✗" : "⏳"}
+                <div className="text-4xl mb-3">
+                  {result.decision === "APPROVED" ? "✓" : result.decision === "DECLINED" ? "✗" : result.decision === "REVIEW_QUEUE" ? "⏳" : "⚠"}
                 </div>
-                <h2 className="text-lg font-mono font-bold uppercase tracking-widest mb-2">{result.decision.replace("_", " ")}</h2>
-                <p className="text-sm font-mono mb-4 opacity-80">{decisionMessages[result.decision]}</p>
-                <p className="text-xs font-mono opacity-60">Transaction ID: {result.transactionId}</p>
+                {/* FB1: null-safe replace */}
+                <h2 className="text-lg font-mono font-bold uppercase tracking-widest mb-2">
+                  {(result.decision ?? "ERROR").replace("_", " ")}
+                </h2>
+                <p className="text-sm font-mono mb-5 opacity-80">
+                  {decisionMessages[result.decision] ?? decisionMessages.ERROR}
+                </p>
+                {/* C3: payment details summary */}
+                <div className="border border-current opacity-40 my-4" />
+                <div className="space-y-1.5 text-left text-xs font-mono opacity-80 mb-5">
+                  {result.amount && (
+                    <div className="flex justify-between">
+                      <span className="opacity-60">Amount</span>
+                      <span className="font-semibold">${parseFloat(result.amount).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USD</span>
+                    </div>
+                  )}
+                  {result.maskedCard && (
+                    <div className="flex justify-between">
+                      <span className="opacity-60">Card</span>
+                      <span>{result.maskedCard}</span>
+                    </div>
+                  )}
+                  <div className="flex justify-between">
+                    <span className="opacity-60">Transaction ID</span>
+                    <span className="truncate max-w-[180px]">{result.transactionId}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="opacity-60">Processed in</span>
+                    <span>{result.latencyMs}ms</span>
+                  </div>
+                </div>
                 <button onClick={() => { setResult(null); setSessionStats(null); }}
-                  className="mt-6 text-xs font-mono border border-current px-4 py-2 rounded uppercase tracking-wider hover:opacity-80 transition-opacity">
+                  className="mt-2 text-xs font-mono border border-current px-4 py-2 rounded uppercase tracking-wider hover:opacity-80 transition-opacity">
                   Make Another Payment
                 </button>
               </div>
@@ -2475,6 +2627,8 @@ function CustomerView({
               })()}
             </div>
           )}
+          </>
+        )}
         </div>
       </div>
     </div>

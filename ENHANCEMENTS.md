@@ -1,113 +1,143 @@
 # NovaPay — Enhancement Backlog
 
-Compiled from: CLAUDE.md TODOs, gap analysis (v3), testing session notes, and capstone demo feedback.  
-Items are grouped by category and rough effort. Priority: 🔴 High · 🟡 Medium · 🟢 Low / polish.
+Reorganized by execution priority. Items marked ✅ are complete.
+
+Source documents: CLAUDE.md, PLAN.md, POST_CAPSTONE.md, NovaPay Gap Analysis v3, Phase 4 & 5 Report Future Recommendations.
 
 ---
 
-## 1. Repo Hygiene & Cleanup
+## Tier 1 — Functional (App Is Broken Without These)
 
-| # | Priority | Item | Notes |
-|---|----------|------|-------|
-| H1 | 🔴 | **Delete `server/` folder and `server.ts`** | Original TypeScript prototype — superseded by Python backend. Not imported by anything. |
-| H2 | 🔴 | **Rewrite `README.md`** | Current file is a Google AI Studio placeholder. Needs: project overview, architecture diagram reference, setup steps for both backend + frontend, API key instructions, role descriptions, and screenshots. |
-| H3 | 🔴 | **Fix `.gitignore`** | Missing: `backend/venv/`, `__pycache__/`, `*.pyc`, `*.pyo`, `backend/transactions.json` (runtime data, should not be committed), `.pytest_cache/`, `playwright-report/`. |
-| H4 | 🔴 | **`git init` + tag `v1.0.0-capstone`** | Repo is not initialized. Need: initial commit with clean state, then `git tag v1.0.0-capstone`. |
-| H5 | 🟡 | **`package.json` name/version** | Currently `"name": "react-example"`, `"version": "0.0.0"`. Should be `"name": "novapay-checkout-guard"`, `"version": "1.0.0"`. |
-| H6 | 🟡 | **CLAUDE.md accuracy pass** | Model name, timeout, and data store entries were updated. Do a final read to confirm no stale references remain (e.g., `llama3-8b-8192`, `2.5s timeout`, in-memory claims). |
+Blocking issues or missing core features. Without these, a customer cannot use the app reliably, or the feature set is too thin to be meaningful.
 
----
-
-## 2. Frontend Enhancements
-
-| # | Priority | Item | Notes |
-|---|----------|------|-------|
-| F1 | 🔴 | **Analytics drill-down** | Clicking a bar in the "Precompiled Threat Vectors" bar chart opens a slide-out panel listing the transactions that contributed to that threat vector (ID, timestamp, amount, risk score). Recharts supports `onClick` on `<Bar>`. Already noted in CLAUDE.md. |
-| F2 | 🟡 | **Biometric Lab — add tab to customer view** | Currently only visible in engineer view. A simplified read-only version showing session biometric stats would improve the customer transparency story. |
-| F3 | 🟡 | **Live Protection Ledger — filter/search** | Ledger currently shows all transactions. Add a filter row (by decision: APPROVED / DECLINED / REVIEW / all) and a text search by name or email. |
-| F4 | 🟡 | **Forensic Memo — loading skeleton** | While Tier 5 is running (audit pending), the memo area shows a single line. Replace with a pulsing skeleton card so it looks intentional, not broken. |
-| F5 | 🟢 | **Dark/light mode toggle** | UI is dark-only. A toggle in the header would make it more polished for a GitHub showcase. |
-| F6 | 🟢 | **Responsive layout** | Current layout is desktop-first. A mobile breakpoint pass would make it presentable on any device. |
+| # | Item | Why It's Blocking |
+|---|------|-------------------|
+| FB1 | **CustomerView crash on failed checkout** | `undefined.replace()` TypeError when backend returns non-ok response. Decision disappears and redirects to login. Broken for any validation error path. |
+| C1 | **My Payments tab** | A payment portal with no way to see your own transaction history is incomplete. Core feature of every real payment system (Stripe, PayPal). Read-only list filtered by logged-in user's email. |
+| C3 | **Payment confirmation screen** | Decision result flashes and disappears immediately after submission. Customer literally cannot read their result. Show: decision badge, transaction ID, amount, masked card, "Make Another Payment" button. |
 
 ---
 
-## 3. Backend Enhancements
+## Tier 2 — Professional GitHub / Demo / Interview Ready
 
-| # | Priority | Item | Notes |
-|---|----------|------|-------|
-| B1 | 🔴 | **Seed data `encryptionAlgorithm` field** | Seed transactions in `db.py` still say `"encryptionAlgorithm": "SHA-256"`. Should say `"HMAC-SHA256"` to match the live Tier 4 output. (Only affects display in the inspector — not a security issue.) |
-| B2 | 🟡 | **Persistent risk blacklist** | Add an in-memory (or JSON-backed) blacklist keyed by IP / masked card / email. Tier 1 checks the list before any other processing; a match auto-declines. Identified in gap analysis (Gap #2). |
-| B3 | 🟡 | **180-day velocity window** | `DatabaseStore` now persists, but there is no date-bounded velocity query. Add a helper that counts transactions from the same email/card in the last 180 days and adds a risk signal if above a threshold. |
-| B4 | 🟡 | **API rate limiting** | Add `slowapi` (FastAPI rate limiter) to cap `/api/checkout` at e.g. 10 req/min per IP. Tier 1 currently only checks a flag, not an actual counter. |
-| B5 | 🟡 | **Structured logging** | Replace `logger.warning(...)` calls with structured JSON logging (e.g., `python-json-logger`). Makes log aggregation (Datadog, CloudWatch) trivial in production. |
-| B6 | 🟢 | **OpenAPI docs polish** | FastAPI auto-generates `/docs`. Add `title`, `description`, `version`, and per-endpoint summaries/tags so the Swagger UI is presentable for GitHub viewers. |
-| B7 | 🟢 | **Health check endpoint** | Add `GET /api/health` returning `{"status": "ok", "version": "1.0.0"}`. Standard for any production service. |
+These are things a hiring manager, senior engineer, or interviewer would catch during a code walkthrough or live demo. Fix before any public showcase.
 
----
+### Security (would fail a code review instantly)
 
-## 4. Security Hardening
+| # | Item | Risk If Missing |
+|---|------|-----------------|
+| S5 | **Password hashing (bcrypt/passlib)** | `users.json` stores plaintext passwords. First thing a security-aware reviewer checks. Instant red flag. `pip install passlib[bcrypt]`, migrate existing 5 passwords to `password_hash`. |
+| S3 | **JWT auth + refresh tokens** | Current auth sends `role` as plain string in request body — trivially spoofable by editing the request. Replace with signed JWTs (`python-jose`): 60-min access token + 7-day refresh token in HttpOnly cookie. Add `POST /api/refresh`. New env var: `JWT_SECRET_KEY`. |
+| S4 | **CVV audit (grep pass)** | Quick `grep -r "cvv"` across all logger calls. Shows diligence. Currently masked as `***` in output but unverified. |
+| B4 | **API rate limiting** | Interviewers always ask "what stops someone from hammering `/api/checkout`?" Add `slowapi`, cap at 10 req/min per IP. |
 
-| # | Priority | Item | Notes |
-|---|----------|------|-------|
-| S1 | 🔴 | **HMAC_SECRET validation on startup** | If `HMAC_SECRET` is missing or equals the fallback dev string, log a loud warning at startup (or raise in production mode). Currently silently uses the fallback key. |
-| S2 | 🟡 | **CORS lockdown** | `main.py` likely has `allow_origins=["*"]`. Lock it to `["http://localhost:5173"]` for local dev and add an env var for production origin. |
-| S3 | 🟡 | **JWT for auth** | Current mock auth sends `role` as a plain string in the request body. Replace with a signed JWT (PyJWT) so role claims cannot be spoofed by a client-side edit. |
-| S4 | 🟢 | **CVV never logged** | Audit all `logger.*` calls to confirm CVV is never written to logs. Currently masked as `***` in output but worth a grep pass. |
+### Customer portal completeness
 
----
+| # | Item | Notes |
+|---|------|-------|
+| C2 | **My Account tab** | Completes the 3-tab customer portal (New Payment + My Payments + My Account). Shows prefill profile from `GET /api/prefill?email=`. Read-only. |
+| N1 | **Transactional email notifications (Resend)** | Makes NovaPay feel like a real payment gateway. Four templates: payment receipt (APPROVED / DECLINED / REVIEW_QUEUE variants) + registration welcome + guest subscribe prompt after APPROVED. Runs as FastAPI `BackgroundTask` alongside Tier 5 — zero latency impact. `RESEND_API_KEY` in `.env` only, never hardcoded. Fallback: silent skip if key missing. Free tier (3,000 emails/month, no card). |
 
-## 5. Testing
+### Testing & CI (no tests = amateur hour on GitHub)
 
-| # | Priority | Item | Notes |
-|---|----------|------|-------|
-| T1 | 🟡 | **Run existing pytest suite and fix any failures** | Tests were written but not verified against the current codebase. Run `pytest backend/tests/` and fix any import or assertion errors. |
-| T2 | 🟡 | **Add pytest test for HMAC-SHA256 tokenization** | `test_tier4_compliance.py` likely tests SHA-256. Update to assert `hmac.new(...)` is used and the same PAN + different key produces a different token. |
-| T3 | 🟡 | **Add pytest test for three-tier amount risk** | Verify $1,500 → +10, $15,000 → +20, $55,000 → +65 all produce the correct scores and decisions. |
-| T4 | 🟢 | **CI workflow (GitHub Actions)** | Add `.github/workflows/test.yml` that runs `pip install -r requirements.txt && pytest` on every push. Makes the repo look production-ready on GitHub. |
-| T5 | 🟢 | **Playwright tests — verify against live server** | E2E tests were written but need a running server to validate. Document how to run them in README. |
+| # | Item | Notes |
+|---|------|-------|
+| T1 | **Run existing pytest suite + fix failures** | Tests were written but not verified against current codebase. Run `pytest backend/tests/` and fix any import or assertion errors. |
+| T2 | **HMAC-SHA256 tokenization test** | Assert `hmac.new(...)` is used and same PAN + different key produces different token. |
+| T3 | **Three-tier amount risk test** | $1,500 → +10, $15,000 → +20, $55,000 → +65. Verify scores and decisions. |
+| T4 | **GitHub Actions CI** | `.github/workflows/test.yml` — `pip install -r requirements.txt && pytest` on every push. Makes repo look production-ready. |
 
----
+### Developer experience
 
-## 6. Documentation
-
-| # | Priority | Item | Notes |
-|---|----------|------|-------|
-| D1 | 🔴 | **README.md** (see H2) | Highest visibility item for GitHub. |
-| D2 | 🟡 | **API reference** | Either a `docs/api.md` or just polished FastAPI `/docs` (see B6). |
-| D3 | 🟢 | **Architecture diagram** | A Mermaid diagram in README showing the 5-tier pipeline would be impressive and accurate. Can use the existing PLAN.md sequence as source. |
-| D4 | 🟢 | **CONTRIBUTING.md** | Standard GitHub repo file. Brief guide on local setup, branching, and test expectations. |
+| # | Item | Notes |
+|---|------|-------|
+| B3 | **Expanded fraud vector library** | Tier-5 local heuristics currently static. Add: (1) 180-day velocity window — count same email/card transactions, flag if above threshold; (2) screen resolution + timezone vs. billing address anomaly; (3) disposable email provider detection (mailinator, guerrillamail, etc.). All three referenced in Phase 4 & 5 report Future Recommendations. |
+| B6 | **OpenAPI docs polish** | `/docs` is the first URL an engineer hits on a FastAPI project. Add `title`, `description`, `version`, per-endpoint summaries and tags. |
+| B7 | **Health check endpoint** | `GET /api/health` returning `{"status": "ok", "version": "1.0.0"}`. Standard for any production service. |
+| D3 | **Architecture diagram in README** | Mermaid pipeline diagram (Tier 1 → 4 → 2+3 parallel → 5 background). Directly impressive to any interviewer. Source already in PLAN.md. |
 
 ---
 
-## 7. Report Corrections (from Gap Analysis v3)
+## Tier 3a — Best Future Enhancements (Strong Candidates — Seriously Consider)
 
-These are edits to the capstone PDF report, not code changes. Listed here for completeness.
+Real-world features that make NovaPay genuinely production-like. These are directly referenced in the capstone report or POST_CAPSTONE.md and make a strong portfolio story.
 
-| # | Priority | Item |
+| # | Item | Why It Matters |
+|---|------|----------------|
+| B2 | **Persistent risk blacklist** | Fundamental fraud feature: auto-decline repeat offenders by IP / masked card / email. Tier 1 checks list before any processing. Identified in Gap Analysis (Gap #2). |
+| B8 | **Merchant webhook event delivery** | Every real payment gateway has this. HMAC-SHA256 signed HTTP POST callbacks to merchant endpoints. Events: `payment.approved`, `payment.declined`, `payment.review_queued`, `payment.audit_complete`. 3× retry with exponential backoff. `NOVAPAY_WEBHOOK_SECRET` in `.env`. Documented in POST_CAPSTONE.md B3. |
+| S6 | **TOTP MFA (authenticator app)** | 6-digit second factor on login. `pip install pyotp qrcode[pil]`. Mandatory for `admin`, `engineer`, `fraud_analyst`; opt-in for `customer`. Login returns `{"mfa_required": true}` + partial token until TOTP verified. Documented in POST_CAPSTONE.md C1. Depends on S3 + S5. |
+| S8 | **Saved payment methods + one-click checkout** | Store Tier-4 tokenised card references linked to user accounts. Returning customers select saved card (last-4 + brand); raw PAN never stored. Directly in Phase 4 & 5 report Future Recommendations. Depends on S3 + B9. |
+| C4 | **Guest checkout path** | "Continue as Guest" on LoginPage bypasses auth. After APPROVED, show subscribe prompt with pre-filled email. Documented in POST_CAPSTONE.md B1. Depends on N1 (guest subscribe email). |
+| B9 | **PostgreSQL + Redis migration** | Phase 4 & 5 report explicitly specifies PostgreSQL (transactional data) + Redis (user profile cache for Tier-2 prefill). Async SQLAlchemy + `asyncpg` + Alembic migrations + Docker Compose for local instances. New env vars: `DATABASE_URL`, `REDIS_URL`. Documented in POST_CAPSTONE.md C3. |
+| O1 | **LangSmith tracing** | Traces Groq (Tier 3) and Gemini (Tier 5) calls for model drift detection. Alerts when risk score distribution deviates from baseline. Referenced in Phase 4 & 5 report Future Recommendations. |
+| O2 | **Datadog dashboards** | Per-tier latency tracking: Tier-1 validation, Tier-4 tokenisation, Tier-2/3 parallel block, Tier-5 background audit. Referenced in Phase 4 & 5 report Future Recommendations. Complements B5. |
+
+---
+
+## Tier 3b — Okayish (Nice If Done, Fine If Not)
+
+Good engineering, but low incremental value for a demo or portfolio at this stage. Defer until everything above is done.
+
+| # | Item | Notes |
+|---|------|-------|
+| F2 | **Biometric Lab read-only tab in customer view** | Polish. Engineer view already shows this; adding it to customer view improves transparency story but doesn't change functionality. |
+| C5 | **Subscription tiers (guest / standard / merchant)** | `subscription_tier` field on user records gates features by tier. Business model complexity. Needed before B8 (webhooks need a merchant tier) but not urgent. |
+| S7 | **WebAuthn / FIDO2 biometric login** | Face ID / Touch ID / Windows Hello as password replacement. Impressive but complex. Requires HTTPS in production. Far future. Documented in POST_CAPSTONE.md C2. |
+| S9 | **AWS Nitro Enclave deployment** | Cryptographic compute isolation — no cloud provider personnel can access plain-text card data. Infra-only concern; no code change until cloud migration. Referenced in Phase 4 & 5 report. |
+| B5 | **Structured JSON logging** | Replace `logger.warning(...)` with `python-json-logger`. Important for log aggregation (Datadog, CloudWatch) in production; low impact for portfolio showcase. |
+| T5 | **Playwright E2E tests** | Written but need a running server to validate. Secondary to pytest. Document how to run in README when server is live. |
+| D4 | **CONTRIBUTING.md** | Standard open-source file. Minimal impact for a solo capstone project. |
+
+---
+
+## Completed ✅
+
+| # | Item |
+|---|------|
+| H1 | Delete `server/` folder and `server.ts` |
+| H2 | Write README.md |
+| H3–H6 | Fix .gitignore, git init, package.json name/version, CLAUDE.md accuracy pass |
+| B1 | Fix seed data `encryptionAlgorithm` field (SHA-256 → HMAC-SHA256) |
+| S1 | HMAC_SECRET startup validation |
+| S2 | CORS lockdown |
+| F1 | Analytics drill-down slide-out panel |
+| F3 | Live Protection Ledger filter/search |
+| F4 | Forensic Memo loading skeleton |
+| F5 | Dark/light mode toggle |
+| F6 | Responsive layout mobile breakpoints |
+
+---
+
+## Report Corrections (Separate Track — Code-Independent)
+
+Edits to the capstone PDF, not the codebase. Do these when revising the report submission.
+
+| # | Severity | Item |
 |---|----------|------|
-| R1 | 🔴 | Table 2 Tier 3: remove MFA claim |
-| R2 | 🔴 | Table 2 Tier 5: remove blacklist claim |
-| R3 | 🔴 | Table 5: fix test count (7 → 11), fix "+1" typo, add $55k and paste scenarios |
-| R4 | 🔴 | Table 8: replace single amount row with three tiered rows |
-| R5 | 🔴 | Figures 7–11: retake all screenshots from live system |
-| R6 | 🔴 | Add new section 5.6 Role-Based Access Control |
-| R7 | 🟡 | Tier 3 code snippet: fix model name + env-var key + 100ms timeout explanation |
-| R8 | 🟡 | Table 2 Tier 5: soften 180-day velocity claim |
-| R9 | 🟡 | All SHA-256 references → HMAC-SHA256 (Gap #16) |
-| R10 | 🟢 | Table 8 caption typo: "Recallibration" → "Recalibration" |
-| R11 | 🟢 | Future Recommendations: add one sentence about interim mock auth |
-| R12 | 🟢 | Executive Summary metrics: rephrase from past tense to projected |
+| R1 | 🔴 HIGH | Table 2 Tier 3: remove MFA claim |
+| R2 | 🔴 HIGH | Table 2 Tier 5: remove blacklist claim |
+| R3 | 🔴 HIGH | Table 5: fix test count (7 → 11), fix "+1" typo, add $55k and paste scenarios |
+| R4 | 🔴 HIGH | Table 8: replace single amount row with three tiered rows |
+| R5 | 🔴 HIGH | Figures 7–11: retake all screenshots from live system |
+| R6 | 🔴 HIGH | Add new section 5.6 Role-Based Access Control |
+| R7 | 🟡 MED | Tier 3 code snippet: fix model name + env-var key + 100ms timeout explanation |
+| R8 | 🟡 MED | Table 2 Tier 5: soften 180-day velocity claim |
+| R9 | 🟡 MED | All SHA-256 references → HMAC-SHA256 |
+| R10 | 🟢 LOW | Table 8 caption typo: "Recallibration" → "Recalibration" |
+| R11 | 🟢 LOW | Future Recommendations: add sentence about interim mock auth |
+| R12 | 🟢 LOW | Executive Summary metrics: rephrase from past tense to projected |
 
 ---
 
-## Suggested Order of Work
+## New Environment Variables Reference
 
-1. **H1–H4** — clean repo, proper README, git init + tag *(makes it GitHub-ready immediately)*
-2. **B1** — fix seed data algorithm field *(5-minute fix)*
-3. **S1, S2** — HMAC warning + CORS lockdown *(security hygiene)*
-4. **F1** — analytics drill-down *(highest-value feature enhancement)*
-5. **T1–T3** — run + fix tests, add missing test cases
-6. **T4** — GitHub Actions CI
-7. **B7, B6** — health check + OpenAPI polish
-8. **D3** — Mermaid architecture diagram in README
-9. Report corrections (R1–R12) — separate from code, whenever report revision happens
+All go in `backend/.env` (gitignored) and `backend/.env.example` (committed with placeholder values).
+
+| Variable | Item | Provider / Generation |
+|----------|------|-----------------------|
+| `RESEND_API_KEY` | N1 | [resend.com](https://resend.com) — free tier |
+| `JWT_SECRET_KEY` | S3 | `openssl rand -hex 32` |
+| `NOVAPAY_WEBHOOK_SECRET` | B8 | `openssl rand -hex 32` |
+| `DATABASE_URL` | B9 | `postgresql+asyncpg://user:pass@localhost/novapay` |
+| `REDIS_URL` | B9 | `redis://localhost:6379` |
