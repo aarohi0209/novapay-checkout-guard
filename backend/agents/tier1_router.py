@@ -31,8 +31,11 @@ class Tier1Router:
     ) -> AgentReport:
         start = time.monotonic()
 
-        # Simulate routing overhead (8–15ms)
-        await asyncio.sleep(random.uniform(0.008, 0.015))
+        # Simulate routing overhead (3–8ms). Kept well under the 30ms SLA: on
+        # Windows, asyncio.sleep() can overshoot its requested duration by a
+        # full event-loop timer tick (~15.6ms), so an 8–15ms request could
+        # already land past 30ms before validation even runs.
+        await asyncio.sleep(random.uniform(0.003, 0.008))
 
         errors: list[str] = []
 
