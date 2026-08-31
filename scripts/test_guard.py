@@ -7,12 +7,18 @@ Usage:
   python scripts/test_guard.py --mode manual
   python scripts/test_guard.py --mode semi
   python scripts/test_guard.py --mode auto
+  python scripts/test_guard.py --pdb        # drop into pdb on first failure
 
 Modes:
   manual   Run tests, print failures, stop. You fix it.
-  semi     Run tests, ask "Run Claude Code? y/N", launch claude interactively.
+  semi     Run tests, ask "Debug with pdb? y/N", then "Run Claude Code? y/N".
   auto     Run tests, auto-invoke claude (no permission prompts), re-run up to
            3 rounds. Fully hands-off.
+
+--pdb flag:
+  Runs pytest once (capturing output for Claude Code), then reruns the same
+  test suite interactively with --pdb -s so you can step through the failure.
+  Works with any mode. The pre-push hook does NOT pass --pdb (non-interactive).
 
 Claude Code must be installed and on PATH (https://claude.ai/download).
 """
@@ -36,7 +42,7 @@ PYTEST_FLAGS    = ["tests/", "-v", "--tb=short"]
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
 def run_tests() -> tuple[int, str]:
-    """Run pytest and return (exit_code, combined_output)."""
+    """Run pytest (output captured) and return (exit_code, combined_output)."""
     result = subprocess.run(
         [sys.executable, "-m", "pytest"] + PYTEST_FLAGS,
         cwd=BACKEND,
@@ -44,6 +50,20 @@ def run_tests() -> tuple[int, str]:
         text=True,
     )
     return result.returncode, result.stdout + result.stderr
+
+
+def run_tests_interactive_pdb() -> int:
+    """Rerun pytest with --pdb -s so the debugger drops in on first failure.
+    Output is NOT captured — it flows directly to the terminal so pdb is usable.
+    Returns the pytest exit code."""
+    print("\n🐛  Launching pdb session (pytest --pdb -s) …")
+    print("    Commands inside pdb: n (next), s (step), c (continue), q (quit)\n")
+    result = subprocess.run(
+        [sys.executable, "-m", "pytest"] + PYTEST_FLAGS + ["--pdb", "-s"],
+        cwd=BACKEND,
+        # No capture — stdin/stdout/stderr stay connected to the terminal
+    )
+    return result.returncode
 
 
 def build_claude_prompt(pytest_output: str) -> str:
@@ -143,8 +163,15 @@ def main() -> None:
         default="semi",
         help="Fix mode (default: semi)",
     )
+    parser.add_argument(
+        "--pdb",
+        action="store_true",
+        default=False,
+        help="On failure: rerun pytest interactively with --pdb -s before Claude Code prompt",
+    )
     args = parser.parse_args()
     mode: str = args.mode
+    use_pdb: bool = args.pdb
 
     print_banner(mode)
     print()
@@ -160,6 +187,16 @@ def main() -> None:
     # Count failures for the summary line
     fail_count = sum(1 for line in output.splitlines() if " FAILED" in line or " ERROR" in line)
     print(f"❌  {fail_count} test(s) failed.\n")
+
+    # ── pdb pass (any mode) ───────────────────────────────────────────────────
+    if use_pdb:
+        try:
+            pdb_answer = input("→  Drop into pdb debugger now? (y/N): ").strip().lower()
+        except (EOFError, KeyboardInterrupt):
+            pdb_answer = "n"
+        if pdb_answer == "y":
+            run_tests_interactive_pdb()
+            print()  # spacer after pdb session
 
     # ── Manual ────────────────────────────────────────────────────────────────
     if mode == "manual":

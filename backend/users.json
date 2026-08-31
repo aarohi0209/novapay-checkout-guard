@@ -34,20 +34,6 @@
       "email": "auditor@novapay.com",
       "password": "auditor123",
       "role": "auditor"
-    },
-    {
-      "id": "usr_88bf997f",
-      "name": "Test User",
-      "email": "brandnewuser@test.com",
-      "password": "BrandNewUser#12",
-      "role": "customer"
-    },
-    {
-      "id": "usr_fe2ccd3b",
-      "name": "Test User",
-      "email": "testuser@example.com",
-      "password": "secure123",
-      "role": "customer"
     }
   ]
 }
