@@ -53,6 +53,17 @@ def test_create_and_retrieve_transaction():
     assert result is not None
     assert result.id == "tx_unit_001"
 
+def test_create_is_upsert_not_duplicate():
+    """Creating the same ID twice must replace, not append."""
+    tx_v1 = make_tx("tx_unit_001", amount=100.0)
+    tx_v2 = make_tx("tx_unit_001", amount=999.0)
+    DatabaseStore.create(tx_v1)
+    DatabaseStore.create(tx_v2)
+    all_ids = [tx.id for tx in DatabaseStore.get_all()]
+    assert all_ids.count("tx_unit_001") == 1, "Duplicate IDs found — create() must upsert"
+    result = DatabaseStore.get_by_id("tx_unit_001")
+    assert result.checkout_data.amount == 999.0, "Second write should overwrite first"
+
 def test_get_all_returns_list():
     assert isinstance(DatabaseStore.get_all(), list)
 
