@@ -97,6 +97,36 @@ async def test_empty_card_number_fails():
     report = await Tier1Router.process(p, make_telemetry(), "10.0.0.1")
     assert report.status == "FAILED"
 
+# ── Luhn / repeated-digit card validation ─────────────────────────────────────
+
+@pytest.mark.asyncio
+async def test_all_zeros_card_fails():
+    p = make_payload()
+    p.card.number = "0000000000000000"
+    report = await Tier1Router.process(p, make_telemetry(), "10.0.0.1")
+    assert report.status == "FAILED"
+
+@pytest.mark.asyncio
+async def test_all_same_digit_card_fails():
+    p = make_payload()
+    p.card.number = "5555555555555555"
+    report = await Tier1Router.process(p, make_telemetry(), "10.0.0.1")
+    assert report.status == "FAILED"
+
+@pytest.mark.asyncio
+async def test_luhn_invalid_card_fails():
+    p = make_payload()
+    p.card.number = "1234567890123456"   # real junk — fails Luhn
+    report = await Tier1Router.process(p, make_telemetry(), "10.0.0.1")
+    assert report.status == "FAILED"
+
+@pytest.mark.asyncio
+async def test_luhn_valid_card_passes():
+    p = make_payload()
+    p.card.number = "4111111111111111"   # Visa test PAN — passes Luhn
+    report = await Tier1Router.process(p, make_telemetry(), "10.0.0.1")
+    assert report.status == "SUCCESS"
+
 # ── IP flagging ────────────────────────────────────────────────────────────────
 
 @pytest.mark.asyncio
