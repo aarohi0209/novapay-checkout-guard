@@ -21,6 +21,19 @@ from models import AgentReport, CheckoutPayload, TelemetryData
 _HIGH_RISK_PREFIXES = ("45.45", "109.201", "185.220", "198.96", "23.129")
 
 
+def _luhn_valid(pan: str) -> bool:
+    """Standard Luhn algorithm — used by every real card network."""
+    total = 0
+    for i, digit in enumerate(reversed(pan)):
+        n = int(digit)
+        if i % 2 == 1:          # double every second digit from the right
+            n *= 2
+            if n > 9:
+                n -= 9
+        total += n
+    return total % 10 == 0
+
+
 class Tier1Router:
 
     @staticmethod
@@ -47,8 +60,14 @@ class Tier1Router:
             errors.append("Invalid email address format")
 
         raw_pan = payload.card.number.replace(" ", "").replace("-", "")
-        if not raw_pan.isdigit() or len(raw_pan) < 13:
+        if not raw_pan.isdigit() or not (13 <= len(raw_pan) <= 19):
             errors.append("Invalid card number (must be 13–19 digits)")
+        elif len(set(raw_pan)) == 1:
+            # All-same-digit PANs (0000…, 1111…) are always invalid — Luhn passes
+            # these as a degenerate edge case, so check explicitly.
+            errors.append("Invalid card number (test or repeated-digit sequence)")
+        elif not _luhn_valid(raw_pan):
+            errors.append("Invalid card number (failed Luhn check)")
 
         if not re.match(r"^\d{2}/\d{2}$", payload.card.expiry):
             errors.append("Invalid card expiry (expected MM/YY)")
