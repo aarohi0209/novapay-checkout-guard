@@ -36,6 +36,7 @@ These are things a hiring manager, senior engineer, or interviewer would catch d
 | # | Item | Notes |
 |---|------|-------|
 | C2 | **My Account tab** | Completes the 3-tab customer portal (New Payment + My Payments + My Account). Shows prefill profile from `GET /api/prefill?email=`. Read-only. |
+| S8 | **Saved payment methods + one-click checkout** | After APPROVED, persist Tier-4 HMAC token + masked card + brand to `users.json` under the user's record. On checkout load, if saved cards exist, show a "Use saved card" dropdown — selecting one skips re-entry; Tier 4 detects pre-tokenised input. Raw PAN never stored. Depends on **S3** (proper user identity required before cards can safely be scoped per-user). |
 | N1 | **Transactional email notifications (Resend)** | Makes NovaPay feel like a real payment gateway. Four templates: payment receipt (APPROVED / DECLINED / REVIEW_QUEUE variants) + registration welcome + guest subscribe prompt after APPROVED. Runs as FastAPI `BackgroundTask` alongside Tier 5 — zero latency impact. `RESEND_API_KEY` in `.env` only, never hardcoded. Fallback: silent skip if key missing. Free tier (3,000 emails/month, no card). |
 
 ### Testing & CI (no tests = amateur hour on GitHub)
@@ -67,7 +68,6 @@ Real-world features that make NovaPay genuinely production-like. These are direc
 | B2 | **Persistent risk blacklist** | Fundamental fraud feature: auto-decline repeat offenders by IP / masked card / email. Tier 1 checks list before any processing. Identified in Gap Analysis (Gap #2). |
 | B8 | **Merchant webhook event delivery** | Every real payment gateway has this. HMAC-SHA256 signed HTTP POST callbacks to merchant endpoints. Events: `payment.approved`, `payment.declined`, `payment.review_queued`, `payment.audit_complete`. 3× retry with exponential backoff. `NOVAPAY_WEBHOOK_SECRET` in `.env`. Documented in POST_CAPSTONE.md B3. |
 | S6 | **TOTP MFA (authenticator app)** | 6-digit second factor on login. `pip install pyotp qrcode[pil]`. Mandatory for `admin`, `engineer`, `fraud_analyst`; opt-in for `customer`. Login returns `{"mfa_required": true}` + partial token until TOTP verified. Documented in POST_CAPSTONE.md C1. Depends on S3 + S5. |
-| S8 | **Saved payment methods + one-click checkout** | Store Tier-4 tokenised card references linked to user accounts. Returning customers select saved card (last-4 + brand); raw PAN never stored. Directly in Phase 4 & 5 report Future Recommendations. Depends on S3 + B9. |
 | C4 | **Guest checkout path** | "Continue as Guest" on LoginPage bypasses auth. After APPROVED, show subscribe prompt with pre-filled email. Documented in POST_CAPSTONE.md B1. Depends on N1 (guest subscribe email). |
 | B9 | **PostgreSQL + Redis migration** | Phase 4 & 5 report explicitly specifies PostgreSQL (transactional data) + Redis (user profile cache for Tier-2 prefill). Async SQLAlchemy + `asyncpg` + Alembic migrations + Docker Compose for local instances. New env vars: `DATABASE_URL`, `REDIS_URL`. Documented in POST_CAPSTONE.md C3. |
 | O1 | **LangSmith tracing** | Traces Groq (Tier 3) and Gemini (Tier 5) calls for model drift detection. Alerts when risk score distribution deviates from baseline. Referenced in Phase 4 & 5 report Future Recommendations. |
@@ -102,10 +102,14 @@ Good engineering, but low incremental value for a demo or portfolio at this stag
 | S1 | HMAC_SECRET startup validation |
 | S2 | CORS lockdown |
 | F1 | Analytics drill-down slide-out panel |
-| F3 | Live Protection Ledger filter/search |
+| F3 | Live Protection Ledger filter/search + duplicate-ID / React key reconciliation fix |
 | F4 | Forensic Memo loading skeleton |
-| F5 | Dark/light mode toggle |
+| F5 | Dark/light mode toggle (incl. gradient overrides, Recharts SVG, root bg fix, contrast fixes) |
 | F6 | Responsive layout mobile breakpoints |
+| FB1 | CustomerView crash on failed checkout (`undefined.replace()` TypeError) |
+| C1 | My Payments tab — customer transaction history filtered by email |
+| C3 | Payment confirmation screen — persistent overlay + sessionStorage + Session Security Profile |
+| T1 | pytest suite verified + `autouse` fixture for test isolation |
 
 ---
 
@@ -141,3 +145,55 @@ All go in `backend/.env` (gitignored) and `backend/.env.example` (committed with
 | `NOVAPAY_WEBHOOK_SECRET` | B8 | `openssl rand -hex 32` |
 | `DATABASE_URL` | B9 | `postgresql+asyncpg://user:pass@localhost/novapay` |
 | `REDIS_URL` | B9 | `redis://localhost:6379` |
+
+---
+
+## Master Status Tracker
+
+Last updated: August 2026. Update the Status column as items ship.
+
+| ID | Item | Category | Status |
+|----|------|----------|--------|
+| H1 | Delete `server/` + `server.ts` | Housekeeping | ✅ Done |
+| H2 | Write README.md | Housekeeping | ✅ Done |
+| H3–H6 | .gitignore, git init, package.json, CLAUDE.md pass | Housekeeping | ✅ Done |
+| B1 | Fix seed data `encryptionAlgorithm` (SHA-256 → HMAC-SHA256) | Backend | ✅ Done |
+| S1 | HMAC_SECRET startup validation warning | Security | ✅ Done |
+| S2 | CORS lockdown | Security | ✅ Done |
+| FB1 | CustomerView crash on failed checkout | Bug Fix | ✅ Done |
+| C1 | My Payments tab (customer transaction history) | Customer UX | ✅ Done |
+| C3 | Payment confirmation screen (persistent overlay + sessionStorage) | Customer UX | ✅ Done |
+| F1 | Analytics drill-down slide-out panel | Frontend | ✅ Done |
+| F3 | Live Protection Ledger filter/search + duplicate-ID fix | Frontend | ✅ Done |
+| F4 | Forensic Memo loading skeleton (Tier-5 pending state) | Frontend | ✅ Done |
+| F5 | Dark/light mode toggle (full contrast + gradient + Recharts fixes) | Frontend | ✅ Done |
+| F6 | Responsive layout / mobile breakpoints | Frontend | ✅ Done |
+| T1 | pytest suite verified + autouse test isolation fixture | Testing | ✅ Done |
+| S5 | Password hashing (bcrypt / passlib) | Security | ⏳ Pending |
+| S3 | JWT auth + refresh tokens | Security | ⏳ Pending |
+| S4 | CVV audit grep pass | Security | ⏳ Pending |
+| B4 | API rate limiting (slowapi, 10 req/min per IP) | Backend | ⏳ Pending |
+| C2 | My Account tab (prefill profile, read-only) | Customer UX | ⏳ Pending |
+| S8 | Saved payment methods + one-click checkout | Customer UX | ⏳ Pending (needs S3) |
+| N1 | Transactional email notifications (Resend) | Notifications | ⏳ Pending |
+| T2 | HMAC-SHA256 tokenization pytest | Testing | ⏳ Pending |
+| T3 | Three-tier amount risk score pytest | Testing | ⏳ Pending |
+| T4 | GitHub Actions CI (test.yml on every push) | CI/CD | ⏳ Pending |
+| B3 | Expanded fraud vector library (velocity, timezone, disposable email) | Backend | ⏳ Pending |
+| B6 | OpenAPI docs polish (`/docs` titles, tags, summaries) | Dev UX | ⏳ Pending |
+| B7 | Health check endpoint (`GET /api/health`) | Backend | ⏳ Pending |
+| D3 | Architecture diagram in README (Mermaid pipeline) | Docs | ⏳ Pending |
+| B2 | Persistent risk blacklist (IP / masked card / email) | Backend | ⏳ Pending |
+| B8 | Merchant webhook event delivery (HMAC-signed callbacks) | Backend | ⏳ Pending |
+| S6 | TOTP MFA (authenticator app) | Security | ⏳ Pending (needs S3+S5) |
+| C4 | Guest checkout path | Customer UX | ⏳ Pending |
+| B9 | PostgreSQL + Redis migration (SQLAlchemy async + Alembic + Docker) | Infrastructure | ⏳ Pending |
+| O1 | LangSmith tracing (Groq + Gemini model drift detection) | Observability | ⏳ Pending |
+| O2 | Datadog dashboards (per-tier latency) | Observability | ⏳ Pending |
+| F2 | Biometric Lab read-only tab in customer view | Frontend | ⏳ Pending |
+| C5 | Subscription tiers (guest / standard / merchant) | Customer UX | ⏳ Pending |
+| S7 | WebAuthn / FIDO2 biometric login | Security | ⏳ Pending |
+| S9 | AWS Nitro Enclave deployment | Infrastructure | ⏳ Pending |
+| B5 | Structured JSON logging (python-json-logger) | Backend | ⏳ Pending |
+| T5 | Playwright E2E tests | Testing | ⏳ Pending |
+| D4 | CONTRIBUTING.md | Docs | ⏳ Pending |

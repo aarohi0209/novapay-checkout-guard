@@ -41,3 +41,11 @@ test-results/
 *.swp
 *.swo
 Thumbs.db
+
+# Word temp files
+~$*
+
+# Resume drafts
+Aarohi_Agarwal_Resume_*.docx
+backend/transactions1.json
+NovaPay_F2-F6_Test_Guide.docx

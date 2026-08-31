@@ -16,7 +16,11 @@ export default defineConfig(() => {
       // Do not modify — file watching is disabled to prevent flickering during agent edits.
       hmr: process.env.DISABLE_HMR !== 'true',
       // Disable file watching when DISABLE_HMR is true to save CPU during agent edits.
-      watch: process.env.DISABLE_HMR === 'true' ? null : {},
+      watch: process.env.DISABLE_HMR === 'true' ? null : {
+        // transactions.json is written on every checkout — ignore it to prevent
+        // full page reloads that would wipe React state mid-session.
+        ignored: ['**/backend/transactions.json'],
+      },
       // Proxy /api calls to the Python FastAPI backend (port 8000).
       // Lets the Vite dev server (port 5173) and FastAPI coexist without CORS issues.
       proxy: {

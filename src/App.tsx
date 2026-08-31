@@ -590,7 +590,7 @@ export default function App() {
 
   // ─── ROLE-BASED VIEW ROUTING ────────────────────────────────────
   if (currentUser.role === "customer") {
-    return <CustomerView currentUser={currentUser} onLogout={handleLogout} authHeaders={authHeaders} />;
+    return <CustomerResultProvider currentUser={currentUser} onLogout={handleLogout} authHeaders={authHeaders} />;
   }
   if (currentUser.role === "fraud_analyst") {
     return <FraudAnalystView currentUser={currentUser} onLogout={handleLogout} authHeaders={authHeaders} />;
@@ -603,26 +603,117 @@ export default function App() {
     <div className={`min-h-screen bg-slate-950 text-slate-200 font-sans flex flex-col selection:bg-sky-500/30 overflow-x-hidden${lightMode ? " light-mode" : ""}`}>
       {lightMode && (
         <style>{`
-          .light-mode { color-scheme: light; }
-          .light-mode .bg-slate-950 { background-color: #f8fafc !important; }
-          .light-mode .bg-slate-900 { background-color: #f1f5f9 !important; }
-          .light-mode .bg-slate-800 { background-color: #e2e8f0 !important; }
-          .light-mode .border-slate-800 { border-color: #cbd5e1 !important; }
-          .light-mode .border-slate-700 { border-color: #94a3b8 !important; }
-          .light-mode .text-white { color: #0f172a !important; }
-          .light-mode .text-slate-200 { color: #1e293b !important; }
-          .light-mode .text-slate-300 { color: #334155 !important; }
-          .light-mode .text-slate-400 { color: #475569 !important; }
-          .light-mode .text-slate-500 { color: #64748b !important; }
-          .light-mode .text-slate-600 { color: #94a3b8 !important; }
+          .light-mode { color-scheme: light; background-color: #f8fafc !important; color: #0f172a; }
+
+          /* ── Kill dark gradients — bg-gradient overrides background-color, so nuke it ── */
+          .light-mode .bg-gradient-to-b,
+          .light-mode .bg-gradient-to-br,
+          .light-mode .bg-gradient-to-r  { background-image: none !important; }
+
+          /* ── Backgrounds ─────────────────────────────────────────── */
+          .light-mode .bg-slate-950       { background-color: #f8fafc !important; }
+          .light-mode .bg-slate-900       { background-color: #f1f5f9 !important; }
+          .light-mode .bg-slate-800       { background-color: #e2e8f0 !important; }
+          .light-mode .bg-slate-950\\/40  { background-color: rgba(248,250,252,0.97) !important; }
+          .light-mode .bg-slate-950\\/60  { background-color: rgba(241,245,249,0.98) !important; }
+          .light-mode .bg-slate-950\\/90  { background-color: rgba(248,250,252,0.97) !important; }
+          .light-mode .bg-slate-900\\/80  { background-color: rgba(241,245,249,0.97) !important; }
+          .light-mode .bg-slate-900\\/60  { background-color: rgba(241,245,249,0.90) !important; }
+          .light-mode .bg-slate-900\\/40  { background-color: rgba(226,232,240,0.60) !important; }
+          .light-mode .bg-slate-900\\/95  { background-color: rgba(248,250,252,0.98) !important; }
+          .light-mode .bg-slate-950\\/20  { background-color: rgba(226,232,240,0.40) !important; }
+          .light-mode .bg-slate-950\\/30  { background-color: rgba(226,232,240,0.50) !important; }
+
+          /* Semantic backgrounds — saturated tints, not near-white */
+          .light-mode .bg-emerald-950        { background-color: #d1fae5 !important; }
+          .light-mode .bg-red-950            { background-color: #fee2e2 !important; }
+          .light-mode .bg-red-950\\/10       { background-color: rgba(254,226,226,0.55) !important; }
+          .light-mode .bg-amber-950          { background-color: #fef3c7 !important; }
+          .light-mode .bg-amber-950\\/5      { background-color: rgba(254,243,199,0.45) !important; }
+          .light-mode .bg-blue-950           { background-color: #dbeafe !important; }
+          .light-mode .bg-blue-950\\/25      { background-color: rgba(219,234,254,0.65) !important; }
+          .light-mode .bg-violet-950         { background-color: #ede9fe !important; }
+          .light-mode .bg-violet-950\\/40    { background-color: rgba(237,233,254,0.65) !important; }
+          .light-mode .bg-purple-950         { background-color: #f3e8ff !important; }
+          .light-mode .bg-cyan-500\\/10      { background-color: rgba(6,182,212,0.12) !important; }
+
+          /* ── Borders ─────────────────────────────────────────────── */
+          .light-mode .border-slate-800      { border-color: #cbd5e1 !important; }
+          .light-mode .border-slate-850      { border-color: #cbd5e1 !important; }
+          .light-mode .border-slate-700      { border-color: #64748b !important; }
+          .light-mode .border-purple-700     { border-color: #7c3aed !important; }
+          .light-mode .border-slate-900      { border-color: #e2e8f0 !important; }
           .light-mode .divide-slate-850 > * + * { border-color: #e2e8f0 !important; }
-          .light-mode .bg-red-950 { background-color: #fef2f2 !important; }
-          .light-mode .bg-amber-950 { background-color: #fffbeb !important; }
-          .light-mode .bg-emerald-950 { background-color: #ecfdf5 !important; }
-          .light-mode .bg-blue-950 { background-color: #eff6ff !important; }
-          .light-mode .bg-violet-950 { background-color: #f5f3ff !important; }
-          .light-mode .bg-slate-950\\/40 { background-color: rgba(248,250,252,0.95) !important; }
-          .light-mode .bg-slate-900\\/80 { background-color: rgba(241,245,249,0.95) !important; }
+
+          .light-mode .border-emerald-700    { border-color: #047857 !important; }
+          .light-mode .border-emerald-500    { border-color: #059669 !important; }
+          .light-mode .border-red-700        { border-color: #b91c1c !important; }
+          .light-mode .border-red-500        { border-color: #dc2626 !important; }
+          .light-mode .border-amber-700      { border-color: #b45309 !important; }
+          .light-mode .border-amber-500      { border-color: #d97706 !important; }
+          .light-mode .border-blue-700       { border-color: #1d4ed8 !important; }
+          .light-mode .border-blue-500       { border-color: #2563eb !important; }
+          .light-mode .border-blue-400       { border-color: #1d4ed8 !important; }
+          .light-mode .border-r-blue-400     { border-right-color: #1d4ed8 !important; }
+          .light-mode .border-violet-700\\/50 { border-color: rgba(109,40,217,0.5) !important; }
+          .light-mode .border-violet-900\\/40 { border-color: rgba(109,40,217,0.35) !important; }
+          .light-mode .border-violet-950\\/60 { border-color: rgba(109,40,217,0.4) !important; }
+          .light-mode .border-cyan-500\\/30  { border-color: rgba(6,182,212,0.5) !important; }
+          .light-mode .ring-blue-800\\/40    { --tw-ring-color: rgba(29,78,216,0.35) !important; }
+
+          /* ── Text — neutrals ─────────────────────────────────────── */
+          .light-mode .text-white      { color: #0f172a !important; }
+          .light-mode .text-slate-200  { color: #1e293b !important; }
+          .light-mode .text-slate-300  { color: #334155 !important; }
+          .light-mode .text-slate-350  { color: #334155 !important; }  /* Tailwind v4 interpolated — invisible on white without this */
+          .light-mode .text-slate-400  { color: #475569 !important; }
+          .light-mode .text-slate-450  { color: #475569 !important; }
+          .light-mode .text-slate-500  { color: #64748b !important; }
+          .light-mode .text-slate-550  { color: #475569 !important; }  /* Tailwind v4 interpolated — used for label text */
+          .light-mode .text-slate-600  { color: #475569 !important; }
+
+          /* ── Text — semantic (dark variants readable on light backgrounds) ── */
+          .light-mode .text-emerald-400     { color: #065f46 !important; }
+          .light-mode .text-emerald-450     { color: #065f46 !important; }
+          .light-mode .text-red-400         { color: #991b1b !important; }
+          .light-mode .text-red-500         { color: #991b1b !important; }
+          .light-mode .text-amber-300       { color: #92400e !important; }  /* masked card / highlights */
+          .light-mode .text-amber-400       { color: #92400e !important; }
+          .light-mode .text-amber-500       { color: #92400e !important; }
+          .light-mode .text-amber-500\\/90  { color: rgba(146,64,14,0.9) !important; }
+          .light-mode .text-amber-300       { color: #92400e !important; }
+          .light-mode .text-blue-400        { color: #1e40af !important; }
+          .light-mode .text-blue-300        { color: #1e40af !important; }  /* PCI-DSS badge text */
+          .light-mode .text-blue-200        { color: #1e3a8a !important; }
+          .light-mode .border-blue-900      { border-color: #1d4ed8 !important; }
+          .light-mode .text-violet-300      { color: #5b21b6 !important; }  /* Tier 5 subtext */
+          .light-mode .text-violet-400      { color: #5b21b6 !important; }
+          .light-mode .text-violet-400\\/80 { color: rgba(91,33,182,0.85) !important; }
+          .light-mode .text-purple-400      { color: #6b21a8 !important; }
+          .light-mode .text-cyan-400        { color: #0e7490 !important; }  /* was near-invisible on white */
+          .light-mode .text-orange-400      { color: #c2410c !important; }
+          .light-mode .text-sky-400         { color: #0369a1 !important; }
+          .light-mode .text-sky-500         { color: #0369a1 !important; }
+          .light-mode .text-sky-500\\/70    { color: rgba(3,105,161,0.85) !important; }
+
+          /* ── Recharts SVG — hardcoded dark stroke/fill props need CSS overrides ── */
+          .light-mode .recharts-cartesian-grid line,
+          .light-mode .recharts-cartesian-grid-horizontal line,
+          .light-mode .recharts-cartesian-grid-vertical line  { stroke: #e2e8f0 !important; }
+
+          .light-mode .recharts-cartesian-axis line,
+          .light-mode .recharts-cartesian-axis-tick-line      { stroke: #94a3b8 !important; }
+
+          .light-mode .recharts-text,
+          .light-mode .recharts-cartesian-axis-tick text      { fill: #475569 !important; }
+
+          .light-mode .recharts-legend-item-text             { color: #334155 !important; }
+
+          .light-mode .recharts-tooltip-wrapper .recharts-default-tooltip {
+            background-color: #f8fafc !important;
+            border-color: #cbd5e1 !important;
+            color: #1e293b !important;
+          }
         `}</style>
       )}
 
@@ -2063,14 +2154,179 @@ export default function App() {
 // ══════════════════════════════════════════════════════════════════════════════
 // CUSTOMER VIEW — simplified checkout only, no internal tier data
 // ══════════════════════════════════════════════════════════════════════════════
+
+// Shared result type
+type CheckoutResultSnapshot = {
+  decision: string; transactionId: string; latencyMs: number;
+  amount?: string; maskedCard?: string;
+};
+
+type SessionStats = {
+  typingSpeedWpm: number;
+  totalMovements: number;
+  pasteCount: number;
+  isBotPattern: boolean;
+  sessionDurationMs: number;
+  jitterScore: number;
+};
+
+// CustomerResultProvider holds checkout result state ONE level above CustomerView.
+// React Fast Refresh remounts CustomerView whenever its hooks change (any edit).
+// Keeping result here means it survives those remounts — this component's single
+// useState hook never changes, so Fast Refresh always preserves it.
+function CustomerResultProvider(props: {
+  currentUser: { id: string; name: string; email: string; role: string };
+  onLogout: () => void;
+  authHeaders: Record<string, string>;
+}) {
+  const [result, setResultState] = useState<CheckoutResultSnapshot | null>(() => {
+    try {
+      const s = sessionStorage.getItem("novapay_checkout_result");
+      if (s) { sessionStorage.removeItem("novapay_checkout_result"); return JSON.parse(s); }
+    } catch { /* ignore */ }
+    return null;
+  });
+  const [sessionStats, setSessionStats] = useState<SessionStats | null>(null);
+
+  const setResult = (r: CheckoutResultSnapshot) => {
+    sessionStorage.setItem("novapay_checkout_result", JSON.stringify(r));
+    setResultState(r);
+  };
+  const clearResult = () => {
+    sessionStorage.removeItem("novapay_checkout_result");
+    setResultState(null);
+    setSessionStats(null);
+  };
+
+  // Confirmation overlay — rendered HERE, above CustomerView, so nothing inside
+  // CustomerView can ever clear or hide it. Fixed position covers the full viewport.
+  const decisionBg: Record<string, string> = {
+    APPROVED:     "text-emerald-400 border-emerald-700 bg-emerald-950",
+    DECLINED:     "text-red-400 border-red-700 bg-red-950",
+    REVIEW_QUEUE: "text-amber-400 border-amber-700 bg-amber-950",
+    ERROR:        "text-slate-400 border-slate-700 bg-slate-900",
+  };
+  const decisionMsg: Record<string, string> = {
+    APPROVED:     "Payment approved. Your transaction has been processed successfully.",
+    DECLINED:     "Payment declined. Please contact your bank or try a different card.",
+    REVIEW_QUEUE: "Your payment is under review. You will be notified shortly.",
+    ERROR:        "An error occurred. Please try again.",
+  };
+
+  return (
+    <>
+      <CustomerView
+        {...props}
+        result={result}
+        setResult={setResult}
+        clearResult={clearResult}
+        setSessionStats={setSessionStats}
+      />
+
+      {result && (
+        <div style={{position:'fixed',inset:0,zIndex:9000,background:'rgba(2,6,23,0.88)',overflowY:'auto',padding:'24px 24px 40px'}}>
+          <div style={{width:'100%',maxWidth:'480px',margin:'0 auto',display:'flex',flexDirection:'column',gap:'16px'}}>
+
+            {/* Payment result card */}
+            <div className={`border rounded-lg p-8 text-center ${decisionBg[result.decision] ?? decisionBg.ERROR}`}>
+              <div className="text-5xl mb-4">
+                {result.decision === "APPROVED" ? "✓" : result.decision === "DECLINED" ? "✗" : result.decision === "REVIEW_QUEUE" ? "⏳" : "⚠"}
+              </div>
+              <h2 className="text-lg font-mono font-bold uppercase tracking-widest mb-2">
+                {(result.decision ?? "ERROR").replace("_", " ")}
+              </h2>
+              <p className="text-sm font-mono mb-5 opacity-80">
+                {decisionMsg[result.decision] ?? decisionMsg.ERROR}
+              </p>
+              <div className="border border-current opacity-30 my-4" />
+              <div className="space-y-2 text-left text-xs font-mono opacity-80 mb-6">
+                {result.amount && (
+                  <div className="flex justify-between">
+                    <span className="opacity-60">Amount</span>
+                    <span className="font-semibold">${parseFloat(result.amount).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})} USD</span>
+                  </div>
+                )}
+                {result.maskedCard && (
+                  <div className="flex justify-between">
+                    <span className="opacity-60">Card</span>
+                    <span>{result.maskedCard}</span>
+                  </div>
+                )}
+                <div className="flex justify-between">
+                  <span className="opacity-60">Transaction ID</span>
+                  <span className="truncate max-w-[200px]">{result.transactionId}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="opacity-60">Processed in</span>
+                  <span>{result.latencyMs}ms</span>
+                </div>
+              </div>
+              <button onClick={clearResult}
+                className="w-full text-xs font-mono border border-current px-4 py-2.5 rounded uppercase tracking-wider hover:opacity-80 transition-opacity">
+                Make Another Payment
+              </button>
+            </div>
+
+            {/* Session Security Profile */}
+            {sessionStats && (() => {
+              const durSec = Math.round(sessionStats.sessionDurationMs / 1000);
+              const durFmt = durSec >= 60 ? `${Math.floor(durSec / 60)}m ${durSec % 60}s` : `${durSec}s`;
+              const safe = (ok: boolean) => ok ? "text-emerald-400" : "text-amber-400";
+              const speedOk = sessionStats.typingSpeedWpm >= 15 && sessionStats.typingSpeedWpm <= 180;
+              return (
+                <div className="bg-slate-900 border border-slate-700 rounded-lg p-5">
+                  <div className="flex items-center gap-2 mb-4">
+                    <Fingerprint className="w-4 h-4 text-blue-400" />
+                    <span className="text-xs font-mono font-bold text-slate-200 uppercase tracking-widest">
+                      Session Security Profile
+                    </span>
+                  </div>
+                  <p className="text-[11px] font-mono text-slate-500 mb-4 leading-relaxed">
+                    Your session was screened by NovaPay's behavioral AI. No personal data beyond what you entered was collected.
+                  </p>
+                  <div className="grid grid-cols-2 gap-3">
+                    {[
+                      { label: "Typing Speed",    value: `${sessionStats.typingSpeedWpm} WPM`,              ok: speedOk,                            note: speedOk ? "normal range" : "flagged" },
+                      { label: "Mouse Activity",  value: `${sessionStats.totalMovements} movements`,        ok: sessionStats.totalMovements > 0,    note: sessionStats.totalMovements > 0 ? "natural pattern" : "no movement" },
+                      { label: "Session Duration",value: durFmt,                                            ok: true,                               note: "—" },
+                      { label: "Paste Events",    value: `${sessionStats.pasteCount} detected`,             ok: sessionStats.pasteCount === 0,      note: sessionStats.pasteCount === 0 ? "no clipboard use" : "clipboard used" },
+                      { label: "Bot Pattern",     value: sessionStats.isBotPattern ? "Detected" : "None",  ok: !sessionStats.isBotPattern,         note: sessionStats.isBotPattern ? "flagged" : "clear" },
+                      { label: "Mouse Jitter",    value: `${sessionStats.jitterScore}`,                     ok: sessionStats.jitterScore <= 80,     note: sessionStats.jitterScore <= 80 ? "organic" : "synthetic" },
+                    ].map(({ label, value, ok, note }) => (
+                      <div key={label} className="bg-slate-950 border border-slate-800 rounded p-2.5">
+                        <span className="text-[9px] font-mono text-slate-500 uppercase block mb-1">{label}</span>
+                        <span className={`text-xs font-mono font-semibold ${safe(ok)}`}>{value}</span>
+                        <span className="text-[9px] font-mono text-slate-600 block mt-0.5">{note}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              );
+            })()}
+
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
 function CustomerView({
   currentUser,
   onLogout,
   authHeaders,
+  result,
+  setResult,
+  clearResult,
+  setSessionStats,
 }: {
   currentUser: { id: string; name: string; email: string; role: string };
   onLogout: () => void;
   authHeaders: Record<string, string>;
+  result: CheckoutResultSnapshot | null;
+  setResult: (r: CheckoutResultSnapshot) => void;
+  clearResult: () => void;
+  setSessionStats: (s: SessionStats | null) => void;
 }) {
   const [formData, setFormData] = useState({
     name: currentUser.name,
@@ -2088,18 +2344,12 @@ function CustomerView({
   const [activeTab, setActiveTab] = useState<"payment" | "history">("payment");
   const [myTxs, setMyTxs] = useState<TransactionRecord[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
-  const [result, setResult] = useState<{ decision: string; transactionId: string; latencyMs: number; amount?: string; maskedCard?: string } | null>(null);
+  // Ref-based guard prevents double-submit race (button disabled state is async,
+  // so two rapid clicks could both pass before the first re-render disables it).
+  const isSubmitting = useRef(false);
   const [processing, setProcessing] = useState(false);
   const [prefillStatus, setPrefillStatus] = useState<"idle" | "loading" | "found" | "not_found">("idle");
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
-  const [sessionStats, setSessionStats] = useState<{
-    typingSpeedWpm: number;
-    totalMovements: number;
-    pasteCount: number;
-    isBotPattern: boolean;
-    sessionDurationMs: number;
-    jitterScore: number;
-  } | null>(null);
 
   // ── C1: Load transaction history when switching to history tab ──────────
   useEffect(() => {
@@ -2275,11 +2525,11 @@ function CustomerView({
     } catch { setPrefillStatus("not_found"); }
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSubmit = async () => {
+    if (isSubmitting.current) return;
     if (!validateForm()) return;
+    isSubmitting.current = true;
     setProcessing(true);
-    setResult(null);
     const telemetry = _computeTelemetry();
     // Snapshot these before async so confirmation screen always has them
     const amountSnap = formData.amount;
@@ -2322,7 +2572,7 @@ function CustomerView({
       });
     } catch {
       setResult({ decision: "ERROR", transactionId: "—", latencyMs: 0, amount: amountSnap, maskedCard });
-    } finally { setProcessing(false); }
+    } finally { setProcessing(false); isSubmitting.current = false; }
   };
 
   const decisionStyles: Record<string, string> = {
@@ -2365,7 +2615,7 @@ function CustomerView({
         {(["payment", "history"] as const).map(tab => (
           <button
             key={tab}
-            onClick={() => { setActiveTab(tab); if (tab === "payment") setResult(null); }}
+            onClick={() => { setActiveTab(tab); if (tab === "payment") clearResult(); }}
             className={`px-5 py-3 text-xs font-mono uppercase tracking-widest border-b-2 transition-colors ${
               activeTab === tab
                 ? "border-blue-500 text-white"
@@ -2448,11 +2698,9 @@ function CustomerView({
           </div>
         )}
 
-        {/* Payment form / confirmation — only when on payment tab */}
-        {activeTab === "payment" && (
-          <>
-          {!result ? (
-            <form onSubmit={handleSubmit} onMouseMove={handleFormMouseMove} onPaste={handleFormPaste} onKeyDown={handleFormKeyDown} className="bg-slate-900 border border-slate-700 rounded-lg p-6 space-y-4">
+        {/* Payment form — only on payment tab, only when no result pending */}
+        {activeTab === "payment" && !result && (
+            <div onMouseMove={handleFormMouseMove} onPaste={handleFormPaste} onKeyDown={handleFormKeyDown} className="bg-slate-900 border border-slate-700 rounded-lg p-6 space-y-4">
               <h2 className="text-sm font-mono text-slate-300 uppercase tracking-widest mb-2">Complete Your Payment</h2>
 
               {prefillStatus === "found" && (
@@ -2548,97 +2796,14 @@ function CustomerView({
                 {formErrors.amount && <p className="text-xs font-mono text-red-400 mt-1">{formErrors.amount}</p>}
               </div>
 
-              <button type="submit" disabled={processing}
+              <button type="button" onClick={handleSubmit} disabled={processing}
                 className="w-full bg-blue-600 hover:bg-blue-500 disabled:bg-slate-700 disabled:text-slate-500 text-white font-mono text-sm py-3 rounded transition-colors uppercase tracking-widest mt-2">
                 {processing ? "Processing..." : "Submit Payment"}
               </button>
-            </form>
-          ) : (
-            <div className="space-y-4">
-              {/* C3: Payment confirmation card */}
-              <div className={`border rounded-lg p-8 text-center ${decisionStyles[result.decision] || decisionStyles.ERROR}`}>
-                <div className="text-4xl mb-3">
-                  {result.decision === "APPROVED" ? "✓" : result.decision === "DECLINED" ? "✗" : result.decision === "REVIEW_QUEUE" ? "⏳" : "⚠"}
-                </div>
-                {/* FB1: null-safe replace */}
-                <h2 className="text-lg font-mono font-bold uppercase tracking-widest mb-2">
-                  {(result.decision ?? "ERROR").replace("_", " ")}
-                </h2>
-                <p className="text-sm font-mono mb-5 opacity-80">
-                  {decisionMessages[result.decision] ?? decisionMessages.ERROR}
-                </p>
-                {/* C3: payment details summary */}
-                <div className="border border-current opacity-40 my-4" />
-                <div className="space-y-1.5 text-left text-xs font-mono opacity-80 mb-5">
-                  {result.amount && (
-                    <div className="flex justify-between">
-                      <span className="opacity-60">Amount</span>
-                      <span className="font-semibold">${parseFloat(result.amount).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USD</span>
-                    </div>
-                  )}
-                  {result.maskedCard && (
-                    <div className="flex justify-between">
-                      <span className="opacity-60">Card</span>
-                      <span>{result.maskedCard}</span>
-                    </div>
-                  )}
-                  <div className="flex justify-between">
-                    <span className="opacity-60">Transaction ID</span>
-                    <span className="truncate max-w-[180px]">{result.transactionId}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="opacity-60">Processed in</span>
-                    <span>{result.latencyMs}ms</span>
-                  </div>
-                </div>
-                <button onClick={() => { setResult(null); setSessionStats(null); }}
-                  className="mt-2 text-xs font-mono border border-current px-4 py-2 rounded uppercase tracking-wider hover:opacity-80 transition-opacity">
-                  Make Another Payment
-                </button>
-              </div>
-
-              {/* Session Security Profile */}
-              {sessionStats && (() => {
-                const durSec = Math.round(sessionStats.sessionDurationMs / 1000);
-                const durFmt = durSec >= 60 ? `${Math.floor(durSec / 60)}m ${durSec % 60}s` : `${durSec}s`;
-                const safe = (ok: boolean) => ok
-                  ? "text-emerald-400"
-                  : "text-amber-400";
-                const speedOk = sessionStats.typingSpeedWpm >= 15 && sessionStats.typingSpeedWpm <= 180;
-                return (
-                  <div className="bg-slate-900 border border-slate-700 rounded-lg p-5">
-                    <div className="flex items-center gap-2 mb-4">
-                      <Fingerprint className="w-4 h-4 text-blue-400" />
-                      <span className="text-xs font-mono font-bold text-slate-200 uppercase tracking-widest">
-                        Session Security Profile
-                      </span>
-                    </div>
-                    <p className="text-[11px] font-mono text-slate-500 mb-4 leading-relaxed">
-                      Your session was screened by NovaPay's behavioral AI. No personal data beyond what you entered was collected.
-                    </p>
-                    <div className="grid grid-cols-2 gap-3">
-                      {[
-                        { label: "Typing Speed", value: `${sessionStats.typingSpeedWpm} WPM`, ok: speedOk, note: speedOk ? "normal range" : "flagged" },
-                        { label: "Mouse Activity", value: `${sessionStats.totalMovements} movements`, ok: sessionStats.totalMovements > 0, note: sessionStats.totalMovements > 0 ? "natural pattern" : "no movement" },
-                        { label: "Session Duration", value: durFmt, ok: true, note: "—" },
-                        { label: "Paste Events", value: `${sessionStats.pasteCount} detected`, ok: sessionStats.pasteCount === 0, note: sessionStats.pasteCount === 0 ? "no clipboard use" : "clipboard used" },
-                        { label: "Bot Pattern", value: sessionStats.isBotPattern ? "Detected" : "None detected", ok: !sessionStats.isBotPattern, note: sessionStats.isBotPattern ? "flagged" : "clear" },
-                        { label: "Mouse Jitter", value: `${sessionStats.jitterScore}`, ok: sessionStats.jitterScore <= 80, note: sessionStats.jitterScore <= 80 ? "organic" : "synthetic" },
-                      ].map(({ label, value, ok, note }) => (
-                        <div key={label} className="bg-slate-950 border border-slate-800 rounded p-2.5">
-                          <span className="text-[9px] font-mono text-slate-500 uppercase block mb-1">{label}</span>
-                          <span className={`text-xs font-mono font-semibold ${safe(ok)}`}>{value}</span>
-                          <span className="text-[9px] font-mono text-slate-600 block mt-0.5">{note}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                );
-              })()}
             </div>
-          )}
-          </>
         )}
+
+        {/* Confirmation overlay is rendered by CustomerResultProvider — nothing here */}
         </div>
       </div>
     </div>

@@ -431,6 +431,9 @@ class DatabaseStore:
 
     @classmethod
     def create(cls, record: TransactionRecord) -> None:
+        # Upsert: if a record with this ID already exists, replace it in-place
+        # rather than appending a duplicate (prevents test re-run bloat).
+        cls._transactions = [tx for tx in cls._transactions if tx.id != record.id]
         cls._transactions.insert(0, record)   # newest first
         cls._save()
 

@@ -11,6 +11,19 @@ from models import (
 )
 
 
+_TEST_IDS = {"tx_unit_001", "tx_unit_002", "tx_unit_003", "tx_unit_004", "tx_unit_005", "tx_test_001"}
+
+
+@pytest.fixture(autouse=True)
+def isolate_test_transactions():
+    """Remove test-only IDs before each test and restore on teardown.
+    Prevents test runs from polluting transactions.json with duplicate records."""
+    DatabaseStore._transactions = [tx for tx in DatabaseStore._transactions if tx.id not in _TEST_IDS]
+    yield
+    DatabaseStore._transactions = [tx for tx in DatabaseStore._transactions if tx.id not in _TEST_IDS]
+    DatabaseStore._save()
+
+
 def make_tx(tx_id="tx_test_001", email="test@example.com", amount=100.0, decision="APPROVED") -> TransactionRecord:
     dummy_report = AgentReport(status="SUCCESS", latency_ms=10.0, details="test", output={})
     return TransactionRecord(
