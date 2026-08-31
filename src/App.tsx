@@ -2670,7 +2670,7 @@ function CustomerView({
               </div>
             ) : (
               <div className="space-y-2">
-                {[...myTxs].reverse().map(tx => (
+                {myTxs.map(tx => (
                   <div key={tx.id} className="bg-slate-900 border border-slate-800 rounded-lg p-4">
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
