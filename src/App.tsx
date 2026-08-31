@@ -2358,7 +2358,7 @@ function CustomerView({
     fetch("/api/transactions", { headers: authHeaders })
       .then(r => r.json())
       .then((all: TransactionRecord[]) => {
-        setMyTxs(all.filter(tx => tx.checkoutData?.email === currentUser.email));
+        setMyTxs(all.filter(tx => tx.checkoutData?.email === currentUser.email).sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()));
       })
       .catch(() => {})
       .finally(() => setHistoryLoading(false));
