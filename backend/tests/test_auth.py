@@ -55,6 +55,7 @@ def test_session_does_not_contain_password():
     token = auth.login("customer@novapay.com", "customer123")
     user  = auth.get_session(token)
     assert "password" not in user
+    assert "password_hash" not in user
 
 def test_logout_invalidates_session():
     token = auth.login("customer@novapay.com", "customer123")
