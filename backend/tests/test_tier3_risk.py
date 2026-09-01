@@ -159,6 +159,35 @@ async def test_score_capped_at_100():
     )
     assert report.output["riskScore"] <= 100
 
+# ── T3: Three-tier amount risk scoring ────────────────────────────────────────
+
+@pytest.mark.asyncio
+async def test_amount_1500_adds_10():
+    """$1,000–$9,999 → +10 (elevated value)."""
+    base   = await Tier3RiskEngine.process(make_telemetry(), 500.00)
+    high   = await Tier3RiskEngine.process(make_telemetry(), 1500.00)
+    delta  = high.output["riskScore"] - base.output["riskScore"]
+    assert delta == 10, f"Expected +10 for $1,500, got +{delta}"
+
+@pytest.mark.asyncio
+async def test_amount_15000_adds_20():
+    """$10,000–$49,999 → +20 (elevated monitoring)."""
+    base   = await Tier3RiskEngine.process(make_telemetry(), 500.00)
+    high   = await Tier3RiskEngine.process(make_telemetry(), 15000.00)
+    delta  = high.output["riskScore"] - base.output["riskScore"]
+    assert delta == 20, f"Expected +20 for $15,000, got +{delta}"
+
+@pytest.mark.asyncio
+async def test_amount_55000_adds_65_and_declines():
+    """$50,000+ → +65, exceeds CNP ceiling → DECLINE regardless of other signals."""
+    report = await Tier3RiskEngine.process(make_telemetry(), 55000.00)
+    base   = await Tier3RiskEngine.process(make_telemetry(), 500.00)
+    delta  = report.output["riskScore"] - base.output["riskScore"]
+    assert delta == 65, f"Expected +65 for $55,000, got +{delta}"
+    assert report.output["decision"] == "DECLINE", (
+        f"Expected DECLINE for $55k transaction, got {report.output['decision']}"
+    )
+
 # ── Output structure ───────────────────────────────────────────────────────────
 
 @pytest.mark.asyncio

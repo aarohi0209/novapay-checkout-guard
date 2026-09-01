@@ -23,6 +23,9 @@ from dotenv import load_dotenv
 from fastapi import BackgroundTasks, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from slowapi import Limiter, _rate_limit_exceeded_handler
+from slowapi.util import get_remote_address
+from slowapi.errors import RateLimitExceeded
 
 from agents.tier1_router import Tier1Router
 from agents.tier2_concierge import Tier2Concierge
@@ -57,11 +60,16 @@ if not _hmac_secret or _hmac_secret == _HMAC_FALLBACK:
         "Generate one with: python -c \"import secrets; print(secrets.token_hex(32))\""
     )
 
+# ── Rate limiter (B4) ─────────────────────────────────────────────────────────
+limiter = Limiter(key_func=get_remote_address)
+
 app = FastAPI(
     title="NovaPay Multi-Agent Checkout API",
     description="5-tier asynchronous fraud detection and checkout optimisation system",
     version="1.0.0",
 )
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
 # CORS — locked to known origins. Override via ALLOWED_ORIGINS env var (comma-separated) for production.
 _default_origins = "http://localhost:5173,http://localhost:3000,http://127.0.0.1:5173"
@@ -91,6 +99,13 @@ async def get_status() -> dict:
         "tier5Model":      "gemini-1.5-flash" if gemini_ok else "Local-Audit-Engine",
         "apiLatencyMs":    140,
     }
+
+
+# ─── Health check (B7) ───────────────────────────────────────────────────────
+
+@app.get("/api/health")
+async def health_check() -> dict:
+    return {"status": "ok", "version": "1.0.0"}
 
 
 # ─── Auth ─────────────────────────────────────────────────────────────────────
@@ -210,6 +225,7 @@ async def override_decision(tx_id: str, request: Request) -> JSONResponse:
 # ─── Checkout Pipeline ────────────────────────────────────────────────────────
 
 @app.post("/api/checkout")
+@limiter.limit("10/minute")
 async def checkout(request: Request, background_tasks: BackgroundTasks) -> JSONResponse:
     try:
         body            = await request.json()
