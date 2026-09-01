@@ -1,0 +1,45 @@
+name: NovaPay Backend CI
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+jobs:
+  test:
+    name: pytest — Python ${{ matrix.python-version }}
+    runs-on: ubuntu-latest
+
+    strategy:
+      matrix:
+        python-version: ["3.9", "3.11"]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: "pip"
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install dependencies
+        run: |
+          cd backend
+          pip install -r requirements.txt
+
+      - name: Create stub .env (no real keys — fallback mode)
+        run: |
+          cat > backend/.env << 'EOF'
+          HMAC_SECRET=ci_test_secret_not_for_production
+          GROQ_API_KEY=
+          GEMINI_API_KEY=
+          EOF
+
+      - name: Run pytest
+        run: |
+          cd backend
+          python -m pytest tests/ -v --tb=short
