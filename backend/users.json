@@ -4,36 +4,36 @@
       "id": "usr_001",
       "name": "Alex Sterling",
       "email": "customer@novapay.com",
-      "password": "customer123",
-      "role": "customer"
+      "role": "customer",
+      "password_hash": "$2b$12$fEIiXFbcFWkXxfwEz/Wk.u2CAyO8nO68y/g4ShowMAQru9B2ffRxK"
     },
     {
       "id": "usr_002",
       "name": "Sarah Chen",
       "email": "admin@novapay.com",
-      "password": "admin123",
-      "role": "admin"
+      "role": "admin",
+      "password_hash": "$2b$12$6gXDDtcDWZrMmHxUgKENDeoAtah8xsBtAnWW5ogz5JL.MQsszO.0G"
     },
     {
       "id": "usr_003",
       "name": "Aarohi Agarwal",
       "email": "engineer@novapay.com",
-      "password": "engineer123",
-      "role": "engineer"
+      "role": "engineer",
+      "password_hash": "$2b$12$KghBsU54Rid11xUGOEdp7OlVZIcE7izlv3VpiwC5bQk8MY5cq6Ir2"
     },
     {
       "id": "usr_004",
       "name": "Marcus Rivera",
       "email": "analyst@novapay.com",
-      "password": "analyst123",
-      "role": "fraud_analyst"
+      "role": "fraud_analyst",
+      "password_hash": "$2b$12$M74zxkrtiDBs7KHG0Xnze.1A9UhZmSIGrodtyWmouMUKK1EhMU2AW"
     },
     {
       "id": "usr_005",
       "name": "Priya Nair",
       "email": "auditor@novapay.com",
-      "password": "auditor123",
-      "role": "auditor"
+      "role": "auditor",
+      "password_hash": "$2b$12$01kyvSvuEatqn9TI5vjmmOk00JgSap3TfpT86wypP79zBgnKTnqIy"
     }
   ]
 }
